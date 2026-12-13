@@ -9,7 +9,8 @@
  *   2. PNG 尺寸与「裁剪区域 = 指定矩形」；
  *   3. 交互式框选的超时取消路径（不碰鼠标，等它自己超时）；
  *   4. Windows 专属：hide 模式真的能把目标窗口从画面里摘掉——用一个纯洋红色
- *      的夹具窗口，keep 截到的是洋红、hide 截到的不是洋红（像素级判定）。
+ *      的夹具窗口，keep 截到的是洋红、hide 截到的不是洋红（像素级判定）；
+ *   5. 连续拖动再缩小选区，验证松手前的明暗和松手后的裁剪。
  *
  * macOS 上没有夹具窗口这一段：那边的「隐藏窗口」走 ScreenCaptureKit 的
  * 「抓窗口之下」通道，本来就不可能截到自己，Windows 的「移到屏幕外」才需要
@@ -148,10 +149,14 @@ if (IS_WIN) {
   const csc = __internals.findCsc()
   check(csc !== null, '找到系统 csc.exe')
   const fixtureExe = path.join(work, 'fixture.exe')
+  const dragExe = path.join(work, 'drag-preview.exe')
   const fixtureSource = path.join(root, 'scripts', 'fixtures', 'solid-window.cs')
   if (csc !== null) {
     const compile = await run(csc, ['/nologo', '/target:winexe', `/out:${fixtureExe}`, fixtureSource])
     check(compile.code === 0, '夹具窗口编译通过')
+    const dragSource = path.join(root, 'scripts', 'fixtures', 'drag-preview.cs')
+    const dragBuild = await run(csc, ['/nologo', '/target:exe', `/out:${dragExe}`, dragSource])
+    check(dragBuild.code === 0, `拖动测试编译通过 ${dragBuild.stdout.trim()}`)
   }
 
   if (existsSync(fixtureExe)) {
@@ -172,6 +177,17 @@ if (IS_WIN) {
           check(isMagenta(color), `keep 截图是洋红色（平均 r=${Math.round(color.r)} g=${Math.round(color.g)} b=${Math.round(color.b)}）`)
         }
 
+        if (existsSync(dragExe)) {
+          const file = path.join(work, 'drag.png')
+          const drag = await run(dragExe, [helper, file, String(rect.x), String(rect.y)], 15_000)
+          check(drag.code === 0 && existsSync(file), `连续拖动和回缩时选区明暗正确 ${drag.stderr.trim()}`)
+          check(drag.last?.rect?.x === rect.x + 40 && drag.last?.rect?.y === rect.y + 40, '拖动起点与虚拟桌面上的截图坐标一致')
+          if (existsSync(file)) {
+            const image = decodePng(readFileSync(file))
+            check(image.width === 128 && image.height === 80 && isMagenta(averageColor(image)), '松手后得到 128×80 的洋红色截图')
+          }
+        }
+
         const hideFixture = path.join(work, 'fixture-hide.png')
         const hideResult = await run(helper, ['capture', '--mode', 'hide', '--pid', String(fixturePid), '--out', hideFixture, '--rect', rectArg])
         check(hideResult.code === 0 && existsSync(hideFixture), '夹具 hide 截图成功')
@@ -182,10 +198,9 @@ if (IS_WIN) {
         }
       }
     } finally {
-      try {
-        fixture.kill()
-      } catch {
-        // 已经退出。
+      if (fixture.exitCode === null && fixture.signalCode === null) {
+        const closed = new Promise((resolve) => fixture.once('close', resolve))
+        if (fixture.kill()) await closed
       }
     }
   }

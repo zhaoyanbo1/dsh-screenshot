@@ -769,8 +769,8 @@ namespace DshSnip
         private const int MinSide = 8;
         /// <summary>准星四条臂的长度（像素）。只画局部，避免整屏重绘。</summary>
         private const int CrosshairArm = 16;
-        /// <summary>选区之外要多重绘的边距：边框、角标、阴影都落在这个范围里。</summary>
-        private const int DirtyMargin = 48;
+        /// <summary>覆盖选框内外边线和四角的白点。尺寸角标单独刷新。</summary>
+        private const int DirtyMargin = 4;
 
         private static Native.WndProcDelegate s_procDelegate;
         private static SnipOverlay s_active;
@@ -821,7 +821,7 @@ namespace DshSnip
 
         /// <summary>上一次真正画到屏幕上的状态，用来算「只重绘变化区域」。</summary>
         private Rectangle _paintedSelection = Rectangle.Empty;
-        private bool _paintedHasPointer;
+        private bool _paintedCrosshair;
         private Point _paintedPointer;
 
         private readonly Font _badgeFont = new Font("Segoe UI", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
@@ -1220,23 +1220,21 @@ namespace DshSnip
         // ---- 绘制 ----
 
         /// <summary>
-        /// 只重绘「变化过」的区域。整屏每帧重画 3440×2520 的冻结图，GDI+ 一次要
-        /// 15ms 以上，拖动时会明显闪烁/撕裂；这里按「选区外扩 + 十字线细带」精确
-        /// invalidate，配合预合成的压暗底图，单帧只剩几小块。
+        /// 以实际画出的上一帧为准，刷新选区变化的条带、尺寸角标和准星。
         /// </summary>
         private void RepaintDirty()
         {
-            Rectangle previous = Inflate(_paintedSelection, DirtyMargin);
-            Rectangle current = Inflate(CurrentSelection(), DirtyMargin);
-            // 只画「新旧选区之间差出来的条带」，而不是整个选区：拖动一个角的时候
-            // 通常只有两条窄带需要重画，单帧从 13ms 降到 1ms 以下。
-            foreach (Rectangle band in Difference(previous, current)) Invalidate(band);
-            foreach (Rectangle band in Difference(current, previous)) Invalidate(band);
+            Rectangle previous = _paintedSelection;
+            Rectangle current = CurrentSelection();
+            // 先计算选区变化，再向两侧扩展条带。先扩大选区会把条带移到框外，
+            // 小步拖动时既漏掉新内容，也擦不掉旧边框。
+            foreach (Rectangle band in Difference(previous, current)) Invalidate(Inflate(band, DirtyMargin));
+            foreach (Rectangle band in Difference(current, previous)) Invalidate(Inflate(band, DirtyMargin));
             // 角标里的数字会变，位置也跟着选区走，单独补两处。
-            Invalidate(Rectangle.Round(Inflate(Rectangle.Round(SizeBadgeRect(_paintedSelection)), 6)));
-            Invalidate(Rectangle.Round(Inflate(Rectangle.Round(SizeBadgeRect(CurrentSelection())), 6)));
-            if (_paintedHasPointer) InvalidateCrosshair(_paintedPointer);
-            if (_hasPointer) InvalidateCrosshair(_pointer);
+            Invalidate(Inflate(Rectangle.Round(SizeBadgeRect(previous)), 6));
+            Invalidate(Inflate(Rectangle.Round(SizeBadgeRect(current)), 6));
+            if (_paintedCrosshair) InvalidateCrosshair(_paintedPointer);
+            if (_hasPointer && !_dragging) InvalidateCrosshair(_pointer);
         }
 
         /// <summary>返回 outer 里没有被 inner 覆盖的部分，最多四条边带。</summary>
@@ -1266,17 +1264,9 @@ namespace DshSnip
             return Rectangle.FromLTRB(rect.Left - margin, rect.Top - margin, rect.Right + margin, rect.Bottom + margin);
         }
 
-        private static Rectangle Union(Rectangle first, Rectangle second)
-        {
-            if (first.Width <= 0 || first.Height <= 0) return second;
-            if (second.Width <= 0 || second.Height <= 0) return first;
-            return Rectangle.Union(first, second);
-        }
-
-        /// <summary>十字线是「整行 + 整列」的两条细带，只需重画带子本身。</summary>
         private void InvalidateCrosshair(Point point)
         {
-            Invalidate(new Rectangle(point.X - CrosshairArm, point.Y - CrosshairArm, CrosshairArm * 2, CrosshairArm * 2));
+            Invalidate(new Rectangle(point.X - CrosshairArm, point.Y - CrosshairArm, CrosshairArm * 2 + 1, CrosshairArm * 2 + 1));
         }
 
         private void Invalidate(Rectangle rect)
@@ -1345,33 +1335,32 @@ namespace DshSnip
                 graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
                 graphics.PixelOffsetMode = PixelOffsetMode.HighSpeed;
 
-                foreach (Rectangle region in regions)
+                // BeginPaint 已把 DC 裁剪到更新区域。每个元素只画一次，
+                // 避免多个相交条带让半透明角标和提示反复叠色。
+                if (selection.Width >= 1 && selection.Height >= 1)
                 {
-                    if (selection.Width >= 1 && selection.Height >= 1)
-                    {
-                        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                        DrawBorder(hdc, selection, region);
-                        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-                        DrawSizeBadge(graphics, selection, region);
-                        long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
-                        s_borderTicks += t1 - t0;
-                        s_badgeTicks += t2 - t1;
-                    }
-                    long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    DrawCrosshair(graphics, region);
-                    long t4 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    DrawHint(graphics, region);
-                    long t5 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    s_crossTicks += t4 - t3;
-                    s_hintTicks += t5 - t4;
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    DrawBorder(hdc, selection, bbox);
+                    long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    DrawSizeBadge(graphics, selection, bbox);
+                    long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    s_borderTicks += t1 - t0;
+                    s_badgeTicks += t2 - t1;
                 }
+                long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
+                DrawCrosshair(graphics, bbox);
+                long t4 = System.Diagnostics.Stopwatch.GetTimestamp();
+                DrawHint(graphics, bbox);
+                long t5 = System.Diagnostics.Stopwatch.GetTimestamp();
+                s_crossTicks += t4 - t3;
+                s_hintTicks += t5 - t4;
             }
             s_blitTicks += blitDone - blitStarted;
             s_vectorTicks += System.Diagnostics.Stopwatch.GetTimestamp() - blitDone;
 
             // 记住这一帧画了什么，下一次只重绘差异。
             _paintedSelection = selection;
-            _paintedHasPointer = _hasPointer;
+            _paintedCrosshair = _hasPointer && !_dragging;
             _paintedPointer = _pointer;
             s_paintTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startedTicks;
             s_paintCount++;
@@ -1458,7 +1447,7 @@ namespace DshSnip
         private void DrawCrosshair(Graphics graphics, Rectangle clip)
         {
             if (!_hasPointer || _dragging) return;
-            Rectangle area = new Rectangle(_pointer.X - CrosshairArm, _pointer.Y - CrosshairArm, CrosshairArm * 2, CrosshairArm * 2);
+            Rectangle area = new Rectangle(_pointer.X - CrosshairArm, _pointer.Y - CrosshairArm, CrosshairArm * 2 + 1, CrosshairArm * 2 + 1);
             if (Rectangle.Intersect(area, clip).Width <= 0) return;
             graphics.DrawLine(_crossPen, _pointer.X - CrosshairArm, _pointer.Y, _pointer.X - 4, _pointer.Y);
             graphics.DrawLine(_crossPen, _pointer.X + 4, _pointer.Y, _pointer.X + CrosshairArm, _pointer.Y);

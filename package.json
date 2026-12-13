@@ -1,6 +1,6 @@
 {
   "name": "dsh-screenshot",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Screenshot button for the DeepSeek Harness composer on macOS and Windows: drag-select a screen region and the image lands in the draft as an attachment, with hide-window and keep-window modes. 输入框截图：框选屏幕区域直接插入对话框。",
   "type": "module",
   "main": "index.js",
