@@ -1,12 +1,15 @@
 /**
- * dsh-screenshot-macos —— Host 半边。
+ * dsh-screenshot —— Host 半边。
  *
  * 只依赖 `node:` 内建模块（没有任何 `@deepseek-ai/*` import），因此不存在
  * 「第三方插件解析不到 DSH 包」的失败面。
  *
  * 职责：
- *  1. 编译并缓存 native/dsh-snip.swift（ScreenCaptureKit 框选器）到
- *     ~/Library/Caches/dsh-screenshot-macos/dsh-snip。
+ *  1. 编译并缓存当前平台的原生框选器：
+ *       macOS   native/dsh-snip.swift  → swiftc → ~/Library/Caches/dsh-screenshot/dsh-snip
+ *       Windows native/dsh-snip.cs     → csc    → %LOCALAPPDATA%\dsh-screenshot\dsh-snip.exe
+ *     两侧的命令行契约完全一致（capture / freeze / crop / window / version），
+ *     所以下面的路由代码没有任何平台分支。
  *  2. 提供同源 HTTP 路由（见 ROUTE_PREFIX 注释）：截屏、取回 PNG、状态、诊断日志。
  *     不用 Remote 通道：dsh-api-remotes 的能力集是构建期固定的，第三方插件
  *     无法在运行期新增 remote 命名空间；同源 HTTP 是已在本机验证过的做法。
@@ -15,7 +18,7 @@
  * webServer 刻意不写进 inject：headless profile 没有 webServer，写进 inject
  * 会让整个插件永远等不到服务而不 apply。改用 ctx.inject([...], cb) 局部等待。
  *
- * @module dsh-screenshot-macos
+ * @module dsh-screenshot
  */
 
 import { spawn } from 'node:child_process';
@@ -35,18 +38,27 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Cordis 插件名。 */
-export const name = 'dsh-screenshot-macos';
+export const name = 'dsh-screenshot';
 
 /** 没有硬依赖：路由在 webServer 出现时局部注册。 */
 export const inject = [];
 
 /** 路由前缀（Client 半边用相对路径请求，与页面同源）。 */
-export const ROUTE_PREFIX = '/dsh-screenshot-macos';
+export const ROUTE_PREFIX = '/dsh-screenshot';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SOURCE_PATH = path.join(HERE, 'native', 'dsh-snip.swift');
-const CACHE_ROOT = path.join(os.homedir(), 'Library', 'Caches', 'dsh-screenshot-macos');
-const BINARY_PATH = path.join(CACHE_ROOT, 'dsh-snip');
+
+/** 当前平台是否在支持范围内。 */
+const IS_MAC = process.platform === 'darwin';
+const IS_WIN = process.platform === 'win32';
+const SUPPORTED = IS_MAC || IS_WIN;
+
+/** 原生框选器源码、编译产物与缓存目录（按平台分派）。 */
+const SOURCE_PATH = path.join(HERE, 'native', IS_WIN ? 'dsh-snip.cs' : 'dsh-snip.swift');
+const CACHE_ROOT = IS_WIN
+  ? path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'dsh-screenshot')
+  : path.join(os.homedir(), 'Library', 'Caches', 'dsh-screenshot');
+const BINARY_PATH = path.join(CACHE_ROOT, IS_WIN ? 'dsh-snip.exe' : 'dsh-snip');
 const CAPTURE_DIR = path.join(CACHE_ROOT, 'captures');
 const DIAG_LOG = path.join(CACHE_ROOT, 'diag.log');
 const MAX_CAPTURES = 20;
@@ -59,6 +71,27 @@ const BUILD_TIMEOUT_MS = 180_000;
  */
 const DEBUG_RECT_ENABLED = process.env.DSH_SCREENSHOT_DEBUG === '1';
 const SWIFT_FRAMEWORKS = ['AppKit', 'ScreenCaptureKit', 'CoreGraphics', 'ImageIO', 'UniformTypeIdentifiers', 'CoreText'];
+
+/** Windows 侧编译器：系统自带的 .NET Framework C# 编译器，Win10/11 一定有。 */
+const CSC_CANDIDATES = [
+  path.join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+  path.join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe'),
+];
+
+/**
+ * 找 csc.exe（64 位优先）。
+ * @returns {string | null} 可执行文件路径。
+ */
+function findCsc() {
+  for (const candidate of CSC_CANDIDATES) {
+    try {
+      if (existsSync(candidate)) return candidate;
+    } catch {
+      // 权限问题按找不到处理。
+    }
+  }
+  return null;
+}
 
 /** 编译只跑一次（并发请求共享同一个 Promise）。 */
 let buildPromise = null;
@@ -177,8 +210,12 @@ function jsonEvents(stdout) {
  * @returns {Promise<{ ok: boolean, path?: string, built?: boolean, reason?: string, message?: string }>} 结果。
  */
 async function ensureHelper() {
-  if (process.platform !== 'darwin') {
-    return { ok: false, reason: 'unsupported-platform', message: '截图功能目前只支持 macOS。' };
+  if (SUPPORTED === false) {
+    return {
+      ok: false,
+      reason: 'unsupported-platform',
+      message: `截图功能目前只支持 macOS 和 Windows（当前是 ${process.platform}）。`,
+    };
   }
   if (existsSync(SOURCE_PATH) === false) {
     return { ok: false, reason: 'helper-unavailable', message: `缺少框选器源码：${SOURCE_PATH}` };
@@ -201,7 +238,7 @@ async function ensureHelper() {
 }
 
 /**
- * 真正执行一次 swiftc 编译。
+ * 真正执行一次编译（按平台分派）。
  * @returns {Promise<{ ok: boolean, path?: string, built?: boolean, reason?: string, message?: string }>} 结果。
  */
 async function buildHelper() {
@@ -211,7 +248,33 @@ async function buildHelper() {
   const binMtime = binExists ? statSync(BINARY_PATH).mtimeMs : 0;
   if (binExists && binMtime >= sourceMtime) return { ok: true, path: BINARY_PATH, built: false };
 
-  const temporary = `${BINARY_PATH}.${process.pid}.tmp`;
+  // 编译到一个不会被占用的名字（Windows 需要 .exe 扩展名才能直接运行）。
+  const temporary = `${BINARY_PATH}.${process.pid}.new${IS_WIN ? '.exe' : ''}`;
+  const result = IS_WIN ? await compileWindowsHelper(temporary) : await compileMacHelper(temporary);
+  if (result.ok !== true) return result;
+
+  // 换上新编译的产物。Windows 上旧 exe 可能正被运行中的进程锁住，
+  // 这时退化成直接用临时产物，下次启动再收编。
+  try {
+    renameSync(temporary, BINARY_PATH);
+    return { ok: true, path: BINARY_PATH, built: true };
+  } catch {
+    try {
+      unlinkSync(BINARY_PATH);
+      renameSync(temporary, BINARY_PATH);
+      return { ok: true, path: BINARY_PATH, built: true };
+    } catch {
+      return { ok: true, path: temporary, built: true };
+    }
+  }
+}
+
+/**
+ * macOS：xcrun swiftc 把 ScreenCaptureKit 框选器编译成可执行文件。
+ * @param {string} temporary 编译输出路径。
+ * @returns {Promise<{ ok: boolean, reason?: string, message?: string }>} 结果。
+ */
+async function compileMacHelper(temporary) {
   const args = ['swiftc', '-O', '-parse-as-library', '-o', temporary, SOURCE_PATH];
   for (const framework of SWIFT_FRAMEWORKS) args.push('-framework', framework);
   const result = await spawnCollect('/usr/bin/xcrun', args, BUILD_TIMEOUT_MS);
@@ -226,8 +289,45 @@ async function buildHelper() {
       message: `${hint}${detail === '' ? '' : `\n${detail}`}`,
     };
   }
-  renameSync(temporary, BINARY_PATH);
-  return { ok: true, path: BINARY_PATH, built: true };
+  return { ok: true };
+}
+
+/**
+ * Windows：用系统自带的 .NET Framework 编译器（csc.exe）把 C# 框选器编译成
+ * GUI 子系统 exe（/target:winexe，不弹控制台窗口）。表单只依赖 System.Drawing，
+ * 不需要 .NET SDK、不需要 NuGet，也不联网。
+ * @param {string} temporary 编译输出路径。
+ * @returns {Promise<{ ok: boolean, reason?: string, message?: string }>} 结果。
+ */
+async function compileWindowsHelper(temporary) {
+  const csc = findCsc();
+  if (csc === null) {
+    return {
+      ok: false,
+      reason: 'helper-unavailable',
+      message: '找不到 csc.exe：需要 .NET Framework 4.x（Windows 10/11 自带）。',
+    };
+  }
+  const args = [
+    '/nologo',
+    '/target:winexe',
+    '/optimize+',
+    `/out:${temporary}`,
+    '/r:System.dll',
+    '/r:System.Core.dll',
+    '/r:System.Drawing.dll',
+    SOURCE_PATH,
+  ];
+  const result = await spawnCollect(csc, args, BUILD_TIMEOUT_MS);
+  if (result.code !== 0 || existsSync(temporary) === false) {
+    const detail = tail(result.stderr || result.stdout, 1200).trim();
+    return {
+      ok: false,
+      reason: 'helper-unavailable',
+      message: `编译框选器失败。${detail === '' ? '' : `\n${detail}`}`,
+    };
+  }
+  return { ok: true };
 }
 
 /**
@@ -448,17 +548,20 @@ function createHandler({ logger }) {
         const helper = {
           path: BINARY_PATH,
           source: SOURCE_PATH,
+          kind: IS_WIN ? 'csharp' : 'swift',
+          compiler: IS_WIN ? findCsc() : '/usr/bin/xcrun swiftc',
           exists: binExists,
           built: binExists ? statSync(BINARY_PATH).mtimeMs : null,
           sourceChanged: binExists ? statSync(SOURCE_PATH).mtimeMs > statSync(BINARY_PATH).mtimeMs : true,
         };
         sendJson(res, 200, {
           ok: true,
-          plugin: 'dsh-screenshot-macos',
+          plugin: 'dsh-screenshot',
           platform: process.platform,
           arch: process.arch,
+          supported: SUPPORTED,
           electron: typeof process.versions.electron === 'string',
-          buildTag: '0.1.1',
+          buildTag: '0.2.0',
           pid: process.pid,
           helper,
           cacheRoot: CACHE_ROOT,
@@ -467,7 +570,7 @@ function createHandler({ logger }) {
         return;
       }
 
-      const captureMatch = /^\/dsh-screenshot-macos\/captures\/([A-Za-z0-9-]+)\.png$/.exec(pathname);
+      const captureMatch = /^\/dsh-screenshot\/captures\/([A-Za-z0-9-]+)\.png$/.exec(pathname);
       if (method === 'GET' && captureMatch !== null) {
         const file = path.join(CAPTURE_DIR, `shot-${captureMatch[1]}.png`);
         if (existsSync(file) === false) {
@@ -497,7 +600,7 @@ function createHandler({ logger }) {
           if (DEBUG_RECT_ENABLED) {
             debugRect = body.debugRect;
           } else {
-            logger.warn('dsh-screenshot-macos: debugRect 已忽略（需要 DSH_SCREENSHOT_DEBUG=1）');
+            logger.warn('dsh-screenshot: debugRect 已忽略（需要 DSH_SCREENSHOT_DEBUG=1）');
           }
         }
         const result = await runCapture(body.mode, debugRect);
@@ -545,7 +648,7 @@ function createHandler({ logger }) {
 
       sendJson(res, 404, { ok: false, reason: 'not-found', path: pathname });
     } catch (error) {
-      logger.warn(`dsh-screenshot-macos: 路由处理失败：${String(error?.stack ?? error)}`);
+      logger.warn(`dsh-screenshot: 路由处理失败：${String(error?.stack ?? error)}`);
       try {
         sendJson(res, 500, { ok: false, reason: 'internal', message: String(error?.message ?? error) });
       } catch {
@@ -569,18 +672,18 @@ export function apply(ctx) {
     },
   };
 
-  if (process.platform !== 'darwin') {
-    logger.warn('dsh-screenshot-macos: 当前平台不是 macOS，截图功能不可用。');
+  if (SUPPORTED === false) {
+    logger.warn(`dsh-screenshot: 当前平台 ${process.platform} 不受支持（只支持 macOS 和 Windows），截图功能不可用。`);
     return;
   }
 
-  // 预热：启动后就把框选器编译好，别让第一次点击等 swiftc。
+  // 预热：启动后就把框选器编译好，别让第一次点击等编译器。
   ensureHelper()
     .then((prepared) => {
       if (prepared.ok === true) {
-        logger.info(`dsh-screenshot-macos: 框选器就绪${prepared.built === true ? '（本次编译）' : ''}：${prepared.path ?? BINARY_PATH}`);
+        logger.info(`dsh-screenshot: 框选器就绪${prepared.built === true ? '（本次编译）' : ''}：${prepared.path ?? BINARY_PATH}`);
       } else {
-        logger.warn(`dsh-screenshot-macos: 框选器不可用：${prepared.message ?? prepared.reason ?? 'unknown'}`);
+        logger.warn(`dsh-screenshot: 框选器不可用：${prepared.message ?? prepared.reason ?? 'unknown'}`);
       }
     })
     .catch(() => {
@@ -595,10 +698,20 @@ export function apply(ctx) {
           path: ROUTE_PREFIX,
           handler: createHandler({ logger }),
         }),
-      'dsh-screenshot-macos: 截屏路由注册',
+      'dsh-screenshot: 截屏路由注册',
     );
   });
 }
 
 /** 仅供离线自检：暴露内部函数（不参与运行时）。 */
-export const __internals = { lastJsonLine, jsonEvents, tail };
+export const __internals = {
+  lastJsonLine,
+  jsonEvents,
+  tail,
+  ensureHelper,
+  findCsc,
+  BINARY_PATH,
+  SOURCE_PATH,
+  CACHE_ROOT,
+  ROUTE_PREFIX,
+};

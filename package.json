@@ -1,7 +1,7 @@
 {
-  "name": "dsh-screenshot-macos",
-  "version": "0.1.1",
-  "description": "Screenshot button for the DeepSeek Harness composer: drag-select a screen region and the image lands in the draft as an attachment, with hide-window and keep-window modes. 输入框截图：框选屏幕区域直接插入对话框。",
+  "name": "dsh-screenshot",
+  "version": "0.2.0",
+  "description": "Screenshot button for the DeepSeek Harness composer on macOS and Windows: drag-select a screen region and the image lands in the draft as an attachment, with hide-window and keep-window modes. 输入框截图：框选屏幕区域直接插入对话框。",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -35,7 +35,11 @@
     "screenshot",
     "screen-capture",
     "snip",
-    "macos"
+    "macos",
+    "windows",
+    "win32",
+    "csharp",
+    "screencapturekit"
   ],
   "author": {
     "name": "zhaoyanbo1",
@@ -44,22 +48,23 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zhaoyanbo1/dsh-screenshot-macos.git"
+    "url": "git+https://github.com/zhaoyanbo1/dsh-screenshot.git"
   },
-  "homepage": "https://github.com/zhaoyanbo1/dsh-screenshot-macos#readme",
+  "homepage": "https://github.com/zhaoyanbo1/dsh-screenshot#readme",
   "bugs": {
-    "url": "https://github.com/zhaoyanbo1/dsh-screenshot-macos/issues"
+    "url": "https://github.com/zhaoyanbo1/dsh-screenshot/issues"
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.2-rc.3 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.3 <0.3.0-0 || ^0.3.0-rc.1"
   },
   "dsh": {
     "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml",
       "platforms": [
-        "darwin"
+        "darwin",
+        "win32"
       ]
     },
     "client": {
@@ -72,7 +77,9 @@
     }
   },
   "scripts": {
-    "check": "node --check index.js && node --check client.js",
+    "check": "node --check index.js && node --check client.js && node scripts/check.mjs",
+    "native:build": "node scripts/native-build.mjs",
+    "native:smoke": "node scripts/native-smoke.mjs",
     "market:index": "node scripts/market-index.mjs"
   },
   "publishConfig": {

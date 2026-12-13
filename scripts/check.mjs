@@ -38,7 +38,17 @@ check(manifest.engines?.node !== undefined, 'engines.node is declared')
 check(manifest.engines?.dsh !== undefined, 'engines.dsh is declared')
 check(manifest.dsh?.bundle?.patch === './cordis.patch.yml', 'dsh.bundle.patch points at cordis.patch.yml')
 check(Array.isArray(manifest.dsh?.bundle?.platforms) && manifest.dsh.bundle.platforms.includes('darwin'), 'dsh.bundle.platforms declares darwin')
+check(Array.isArray(manifest.dsh?.bundle?.platforms) && manifest.dsh.bundle.platforms.includes('win32'), 'dsh.bundle.platforms declares win32')
 check(manifest.dsh?.client?.platform === 'web', 'dsh.client.platform is web')
+
+// 两个平台的原生框选器都必须在包里，且命令行契约保持一致。
+for (const native of ['native/dsh-snip.swift', 'native/dsh-snip.cs']) {
+  check(await exists(native), `${native} exists`)
+}
+const windowsHelper = await readFile(path.join(root, 'native/dsh-snip.cs'), 'utf8')
+for (const command of ['capture', 'freeze', 'crop', 'version']) {
+  check(windowsHelper.includes(`"${command}"`), `native/dsh-snip.cs handles the ${command} command`)
+}
 
 for (const target of ['.', './client', './cordis.patch.yml', './icon', './package.json']) {
   const exported = manifest.exports?.[target]

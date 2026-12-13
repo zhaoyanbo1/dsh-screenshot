@@ -1,5 +1,5 @@
 /**
- * dsh-screenshot-macos —— Client 半边（浏览器）。
+ * dsh-screenshot —— Client 半边（浏览器）。
  *
  * 本文件是**预编译产物格式**：DSH 不做运行时打包，客户端插件必须以
  * `window.__ModuleLoader__.load({ id, factory })` 的惰性 CJS 形式随包发布。
@@ -9,18 +9,19 @@
  * 注册两处：
  *  1. `conversation.input.left`：输入框工具行左侧的截图按钮（点击即按默认模式
  *     截图；右侧小箭头 / 右键打开两种模式的菜单）。
- *  2. 快捷键 ⌃⌥⌘1（隐藏窗口）、⌃⌥⌘2（保留窗口）。
+ *  2. 快捷键：macOS 用 ⌃⌥⌘1 / ⌃⌥⌘2，Windows 用 Ctrl+Alt+1 / Ctrl+Alt+2
+ *     （分别对应「隐藏窗口」和「保留窗口」两种模式）。
  *
- * 截图落地：Host 半边 `POST /dsh-screenshot-macos/capture` 拉起 native 框选器，返回
+ * 截图落地：Host 半边 `POST /dsh-screenshot/capture` 拉起 native 框选器，返回
  * `{ ok, url, path }`；这里把 PNG 变成 File，经 conversation.createDrafts +
  * inputActions.addAttachments 变成真正的草稿附件（走官方上传与缩略图管线，
  * 与拖拽/粘贴图片完全同一条路）。
  *
- * @module dsh-screenshot-macos/client
+ * @module dsh-screenshot/client
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-screenshot-macos',
+  id: 'dsh-screenshot',
   factory(require) {
     const React = require('react');
     const ReactDOM = require('react-dom');
@@ -33,14 +34,26 @@ window.__ModuleLoader__.load({
      * ---------------------------------------------------------------- */
 
     /** 本地化命名空间。 */
-    const NS = 'dsh-screenshot-macos';
+    const NS = 'dsh-screenshot';
 
     /** Host 路由前缀（与页面同源，桌面端由 dsh-app:// 协议转发）。 */
-    const ROUTE = '/dsh-screenshot-macos';
-    const CLIENT_VERSION = '0.1.1';
+    const ROUTE = '/dsh-screenshot';
+    const CLIENT_VERSION = '0.2.0';
+
+    /* ---------------------------------------------------------------- *
+     * 平台
+     * ---------------------------------------------------------------- */
+
+    /** 运行界面所在平台：决定快捷键组合和错误文案。 */
+    const PLATFORM = String(navigator.platform ?? '');
+    const IS_MAC = /mac/i.test(PLATFORM);
+
+    /** 菜单里展示的两组快捷键。 */
+    const SHORTCUT_HIDE = IS_MAC ? '⌃⌥⌘1' : 'Ctrl+Alt+1';
+    const SHORTCUT_KEEP = IS_MAC ? '⌃⌥⌘2' : 'Ctrl+Alt+2';
 
     /** 记住上次选用的模式。 */
-    const MODE_KEY = 'dsh-screenshot-macos:mode';
+    const MODE_KEY = 'dsh-screenshot:mode';
 
     /** 默认模式：隐藏窗口（与微信/钉钉截屏的默认体感一致）。 */
     const DEFAULT_MODE = 'hide';
@@ -66,11 +79,13 @@ window.__ModuleLoader__.load({
       'mode.keep.title': '保留窗口截图',
       'mode.keep.desc': 'DSH 窗口留在屏幕上，可以直接把它一起截进去',
       'menu.default': '默认',
-      'menu.hint': '拖动框选区域 · Esc 取消 · 右键按钮可切换模式',
+      'menu.hint': '拖动框选区域 · Enter 确认 · Esc 取消 · 右键按钮可切换模式',
       'busy': '正在框选…',
       'error.permission': '需要「屏幕录制」权限：系统设置 → 隐私与安全性 → 屏幕录制，勾选「DeepSeek Harness」后重启应用。',
       'error.build': '截图组件不可用：需要 Xcode 或命令行工具（xcode-select --install）。',
-      'error.platform': '截图功能只支持 macOS。',
+      'error.permission.win': '截图被系统拦截了：请检查安全软件是否阻止 dsh-snip.exe，必要时以管理员身份重启 DeepSeek Harness。',
+      'error.build.win': '截图组件不可用：需要 .NET Framework 4.x（Windows 10/11 自带）。',
+      'error.platform': '截图功能只支持 macOS 和 Windows。',
       'error.timeout': '框选超时，已取消。',
       'error.noSession': '当前会话不可用，截图没有插入。',
       'error.frozen': '输入框正在发送消息，请稍后再试。',
@@ -88,11 +103,13 @@ window.__ModuleLoader__.load({
       'mode.keep.title': 'Capture with window visible',
       'mode.keep.desc': 'The DSH window stays on screen, so you can include it',
       'menu.default': 'Default',
-      'menu.hint': 'Drag to select · Esc cancels · Right-click the button to switch',
+      'menu.hint': 'Drag to select · Enter confirms · Esc cancels · Right-click the button to switch',
       'busy': 'Selecting…',
       'error.permission': 'Screen Recording permission is required: System Settings → Privacy & Security → Screen Recording, enable DeepSeek Harness, then restart.',
       'error.build': 'The capture helper is unavailable: Xcode or Command Line Tools are required (xcode-select --install).',
-      'error.platform': 'Screenshots are only supported on macOS.',
+      'error.permission.win': 'The capture was blocked: check whether security software is preventing dsh-snip.exe from running, and if needed restart DeepSeek Harness as administrator.',
+      'error.build.win': 'The capture helper is unavailable: .NET Framework 4.x is required (it ships with Windows 10/11).',
+      'error.platform': 'Screenshots are only supported on macOS and Windows.',
       'error.timeout': 'Selection timed out and was cancelled.',
       'error.noSession': 'This session is unavailable, so the screenshot was not inserted.',
       'error.frozen': 'The composer is busy sending a message. Try again in a moment.',
@@ -388,10 +405,11 @@ window.__ModuleLoader__.load({
       const describe = useCallback(
         (payload, error) => {
           const reason = typeof payload?.reason === 'string' ? payload.reason : null;
-          if (reason === 'permission') return t('error.permission');
+          if (reason === 'permission') return IS_MAC ? t('error.permission') : t('error.permission.win');
           if (reason === 'helper-unavailable') {
             const detail = typeof payload?.message === 'string' ? payload.message : '';
-            return detail === '' ? t('error.build') : `${t('error.build')}\n${detail}`;
+            const base = IS_MAC ? t('error.build') : t('error.build.win');
+            return detail === '' ? base : `${base}\n${detail}`;
           }
           if (reason === 'unsupported-platform') return t('error.platform');
           if (reason === 'timeout') return t('error.timeout');
@@ -521,8 +539,8 @@ window.__ModuleLoader__.load({
       );
 
       const modes = [
-        { key: 'hide', icon: HIDE_ICON, title: t('mode.hide.title'), desc: t('mode.hide.desc'), kbd: '⌃⌥⌘1' },
-        { key: 'keep', icon: KEEP_ICON, title: t('mode.keep.title'), desc: t('mode.keep.desc'), kbd: '⌃⌥⌘2' },
+        { key: 'hide', icon: HIDE_ICON, title: t('mode.hide.title'), desc: t('mode.hide.desc'), kbd: SHORTCUT_HIDE },
+        { key: 'keep', icon: KEEP_ICON, title: t('mode.keep.title'), desc: t('mode.keep.desc'), kbd: SHORTCUT_KEEP },
       ];
 
       const menu =
@@ -644,7 +662,7 @@ window.__ModuleLoader__.load({
 
       const locale = typeof ctx.get === 'function' ? ctx.get('locale') : undefined;
       if (locale !== undefined && typeof locale?.register === 'function') {
-        ctx.effect(() => locale.register(NS, { zh, en }), 'dsh-screenshot-macos: dictionaries');
+        ctx.effect(() => locale.register(NS, { zh, en }), 'dsh-screenshot: dictionaries');
       }
 
       ctx.effect(() => {
@@ -655,7 +673,7 @@ window.__ModuleLoader__.load({
         return () => {
           style.remove();
         };
-      }, 'dsh-screenshot-macos: styles');
+      }, 'dsh-screenshot: styles');
 
       // 翻译函数：优先走 locale 服务；缺席时退化成内置中英文。
       const translate = locale !== undefined && typeof locale?.bind === 'function'
@@ -688,7 +706,7 @@ window.__ModuleLoader__.load({
         ctx.slots.register(
           {
             name: 'conversation.input.left',
-            id: 'dsh-screenshot-macos',
+            id: 'dsh-screenshot',
             order: 20,
             locale: NS,
             label: () => t('button.title'),
@@ -703,7 +721,9 @@ window.__ModuleLoader__.load({
       // ⌃⌥⌘1 / ⌃⌥⌘2：与 native 框选器同一套动作，只是入口在键盘上。
       ctx.effect(() => {
         const onKeyDown = (event) => {
-          if (event.ctrlKey !== true || event.altKey !== true || event.metaKey !== true || event.shiftKey === true) return;
+          if (event.ctrlKey !== true || event.altKey !== true || event.shiftKey === true) return;
+          // macOS 上是 ⌃⌥⌘，Windows 上是 Ctrl+Alt；两边都不接受对方多出来的修饰键。
+          if (IS_MAC ? event.metaKey !== true : event.metaKey === true) return;
           const isHide = event.code === 'Digit1' || event.code === 'Numpad1';
           const isKeep = event.code === 'Digit2' || event.code === 'Numpad2';
           if (isHide !== true && isKeep !== true) return;
@@ -717,14 +737,14 @@ window.__ModuleLoader__.load({
         return () => {
           window.removeEventListener('keydown', onKeyDown, true);
         };
-      }, 'dsh-screenshot-macos: shortcuts');
+      }, 'dsh-screenshot: shortcuts');
 
       // 调试入口：控制台里 __dshScreenshot.run('hide'|'keep') 可复跑一次。
       try {
         Object.defineProperty(window, '__dshScreenshot', {
           configurable: true,
           value: {
-            version: '0.1.1',
+            version: CLIENT_VERSION,
             run: (mode) => launcher.run?.(mode === 'keep' ? 'keep' : 'hide'),
             mode: () => readMode(),
             report: reportDiag,

@@ -99,8 +99,8 @@ const index = {
   format: 1,
   title: { en: 'DSH Screenshot', zh: '对话框截图' },
   description: {
-    en: 'A macOS region-capture plugin for the DeepSeek Harness composer.',
-    zh: '面向 DeepSeek Harness 对话框的 macOS 框选截图插件。',
+    en: 'A region-capture plugin for the DeepSeek Harness composer on macOS and Windows.',
+    zh: '面向 DeepSeek Harness 对话框的 macOS / Windows 框选截图插件。',
   },
   metadata: {
     categories: { ui: { title: { en: 'Interface', zh: '界面' } } },
@@ -135,7 +135,7 @@ console.log(`wrote market/index.json (${manifest.name}@${manifest.version}, ${ve
 // Validate with DSH's own parser when it is reachable (normally via DSH_INSTALL_DIR).
 try {
   const { parseMarketIndex } = await import('@deepseek-ai/dsh-plugin-market-index')
-  parseMarketIndex(index, process.env.MARKET_INDEX_URL ?? 'https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot-macos/main/market/index.json')
+  parseMarketIndex(index, process.env.MARKET_INDEX_URL ?? 'https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/market/index.json')
   console.log('validated with @deepseek-ai/dsh-plugin-market-index')
 } catch (error) {
   if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error
