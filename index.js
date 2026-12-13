@@ -561,7 +561,7 @@ function createHandler({ logger }) {
           arch: process.arch,
           supported: SUPPORTED,
           electron: typeof process.versions.electron === 'string',
-          buildTag: '0.2.0',
+          buildTag: '0.2.1',
           pid: process.pid,
           helper,
           cacheRoot: CACHE_ROOT,

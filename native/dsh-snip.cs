@@ -274,6 +274,9 @@ namespace DshSnip
         internal static extern bool ShowWindow(IntPtr hWnd, int command);
 
         [DllImport("user32.dll")]
+        internal static extern bool UpdateWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
         internal static extern bool SetWindowPos(
             IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
@@ -306,6 +309,9 @@ namespace DshSnip
 
         [DllImport("user32.dll")]
         internal static extern bool InvalidateRect(IntPtr hWnd, IntPtr rect, bool erase);
+
+        [DllImport("user32.dll")]
+        internal static extern bool InvalidateRect(IntPtr hWnd, ref RECT rect, bool erase);
 
         [DllImport("user32.dll")]
         internal static extern IntPtr SetTimer(IntPtr hWnd, IntPtr id, uint elapse, IntPtr handler);
@@ -395,6 +401,27 @@ namespace DshSnip
         internal static extern bool BitBlt(
             IntPtr destination, int destinationX, int destinationY, int width, int height,
             IntPtr source, int sourceX, int sourceY, uint rasterOperation);
+
+        [DllImport("gdi32.dll")]
+        internal static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+        [DllImport("gdi32.dll")]
+        internal static extern bool DeleteDC(IntPtr hdc);
+
+        [DllImport("gdi32.dll")]
+        internal static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+        [DllImport("gdi32.dll")]
+        internal static extern bool DeleteObject(IntPtr obj);
+
+        [DllImport("gdi32.dll")]
+        internal static extern IntPtr CreateSolidBrush(uint color);
+
+        [DllImport("user32.dll")]
+        internal static extern int FrameRect(IntPtr hdc, ref RECT rect, IntPtr brush);
+
+        [DllImport("user32.dll")]
+        internal static extern int FillRect(IntPtr hdc, ref RECT rect, IntPtr brush);
 
         internal const uint SRCCOPY = 0x00CC0020;
         internal const uint CAPTUREBLT = 0x40000000;
@@ -740,6 +767,10 @@ namespace DshSnip
         private const int TimerTimeout = 1;
         private const int TimerForced = 2;
         private const int MinSide = 8;
+        /// <summary>准星四条臂的长度（像素）。只画局部，避免整屏重绘。</summary>
+        private const int CrosshairArm = 16;
+        /// <summary>选区之外要多重绘的边距：边框、角标、阴影都落在这个范围里。</summary>
+        private const int DirtyMargin = 48;
 
         private static Native.WndProcDelegate s_procDelegate;
         private static SnipOverlay s_active;
@@ -760,14 +791,51 @@ namespace DshSnip
         private string _reason = "cancel";
         private string _message = "";
 
+        /// <summary>冻结画面 + 整屏压暗，只合成一次；每次重绘直接贴它。</summary>
+        private readonly Bitmap _dimmed;
+
+        /// <summary>
+        /// 两张底图的 GDI 版本（内存 DC + HBITMAP）。重绘时用 BitBlt 逐块 1:1 拷贝，
+        /// 比 GDI+ 的 DrawImage 快一个数量级——整屏一次 DrawImage 要 15ms 以上，
+        /// BitBlt 一小块只要零点几毫秒。
+        /// </summary>
+        private IntPtr _dimDc = IntPtr.Zero;
+        private IntPtr _dimBitmap = IntPtr.Zero;
+        private IntPtr _frozenDc = IntPtr.Zero;
+        private IntPtr _frozenBitmap = IntPtr.Zero;
+        /// <summary>GDI 画框用的画刷：白色（外框/角点）与品牌蓝（内框）。</summary>
+        private IntPtr _brushWhite = IntPtr.Zero;
+        private IntPtr _brushBlue = IntPtr.Zero;
+        private readonly List<Rectangle> _dirty = new List<Rectangle>();
+        private static long s_paintTicks;
+        private static int s_paintCount;
+        private static long s_blitTicks;
+        private static long s_vectorTicks;
+        private static long s_blitArea;
+        private static long s_borderTicks;
+        private static long s_badgeTicks;
+        private static long s_crossTicks;
+        private static long s_hintTicks;
+        /// <summary>DSH_SCREENSHOT_DEBUG=1 时在退出前打印重绘耗时（排查闪烁用）。</summary>
+        private static readonly bool s_profile = Environment.GetEnvironmentVariable("DSH_SCREENSHOT_DEBUG") == "1";
+
+        /// <summary>上一次真正画到屏幕上的状态，用来算「只重绘变化区域」。</summary>
+        private Rectangle _paintedSelection = Rectangle.Empty;
+        private bool _paintedHasPointer;
+        private Point _paintedPointer;
+
         private readonly Font _badgeFont = new Font("Segoe UI", 9.5f, FontStyle.Regular, GraphicsUnit.Point);
         private readonly Font _hintFont = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Point);
-        private readonly Brush _dimBrush = new SolidBrush(Color.FromArgb(125, 0, 0, 0));
-        private readonly Pen _borderPen = new Pen(Color.FromArgb(255, 76, 132, 255), 1.6f);
-        private readonly Pen _borderOuter = new Pen(Color.FromArgb(200, 255, 255, 255), 1f);
         private readonly Pen _crossPen = new Pen(Color.FromArgb(150, 255, 255, 255), 1f);
         private readonly Brush _badgeBrush = new SolidBrush(Color.FromArgb(240, 24, 24, 27));
         private readonly Brush _badgeText = new SolidBrush(Color.FromArgb(255, 255, 255, 255));
+
+        /// <summary>底部提示条的位置是固定的，提前算好，别每帧 MeasureString。</summary>
+        private readonly string _hintText;
+        private readonly RectangleF _hintBadge;
+
+        /// <summary>尺寸角标的固定大小（按最宽的数字量一次），避免每帧量文本。</summary>
+        private readonly SizeF _badgeSize;
 
         internal SnipOverlay(Rectangle virtualBounds, Bitmap frozen, Rectangle? forcedRect)
         {
@@ -775,10 +843,54 @@ namespace DshSnip
             _frozen = frozen;
             _forcedRect = forcedRect;
             _screenOrigin = virtualBounds;
+
+            // 先把「冻结画面 + 压暗」合成成一张底图：拖动时只需要把这张图按无效
+            // 区域贴回去，再把选框内部换成未压暗的原图，省掉每帧几十 MB 的重画。
+            _dimmed = new Bitmap(frozen.Width, frozen.Height, PixelFormat.Format32bppArgb);
+            using (Graphics graphics = Graphics.FromImage(_dimmed))
+            {
+                graphics.DrawImageUnscaled(frozen, 0, 0);
+                // 提示条的位置是常量，顺手在这里量出来。
+                _hintText = IsChineseUi()
+                    ? "拖动框选区域 · Enter 确认 · Esc 取消"
+                    : "Drag to select · Enter confirms · Esc cancels";
+                SizeF measured = graphics.MeasureString(_hintText, _hintFont);
+                float hintWidth = measured.Width + 20f;
+                float hintHeight = measured.Height + 12f;
+                float hintX = (_bounds.Width - hintWidth) / 2f;
+                float hintY = _bounds.Height - hintHeight - 36f;
+                if (hintY < 4) hintY = 4;
+                _hintBadge = new RectangleF(hintX, hintY, hintWidth, hintHeight);
+                SizeF widest = graphics.MeasureString("88888 × 88888", _badgeFont);
+                _badgeSize = new SizeF(widest.Width + 7f * 2, widest.Height + 4f * 2);
+                // 注意：这里必须是默认的 SourceOver，半透明黑要「混合」到冻结图上，
+                // 用 SourceCopy 会直接把像素换成半透明黑，出图就透明了。
+                using (SolidBrush dim = new SolidBrush(Color.FromArgb(125, 0, 0, 0)))
+                {
+                    graphics.FillRectangle(dim, 0, 0, _dimmed.Width, _dimmed.Height);
+                }
+            }
+
+            // 两张图的 GDI 副本，供重绘时 BitBlt 用。
+            _dimBitmap = _dimmed.GetHbitmap();
+            _dimDc = Native.CreateCompatibleDC(IntPtr.Zero);
+            if (_dimDc != IntPtr.Zero && _dimBitmap != IntPtr.Zero) Native.SelectObject(_dimDc, _dimBitmap);
+            _frozenBitmap = frozen.GetHbitmap();
+            _frozenDc = Native.CreateCompatibleDC(IntPtr.Zero);
+            if (_frozenDc != IntPtr.Zero && _frozenBitmap != IntPtr.Zero) Native.SelectObject(_frozenDc, _frozenBitmap);
+
+            // COLORREF 是 0x00BBGGRR（不是 RGB）。
+            _brushWhite = Native.CreateSolidBrush(0x00FFFFFF);
+            _brushBlue = Native.CreateSolidBrush(0x00FF844C);
         }
 
         /// <summary>显示 overlay 并阻塞到用户确认 / 取消 / 超时。</summary>
-        internal OverlayResult Run(int timeoutMs)
+        /// <param name="timeoutMs">超时。</param>
+        /// <param name="afterShown">
+        /// 首帧画完后的回调。用来在这个时刻把隐藏起来的宿主窗口放回去：overlay
+        /// 已经盖住整屏，窗口在它后面还原，用户看不到「窗口先闪回来再被盖住」。
+        /// </param>
+        internal OverlayResult Run(int timeoutMs, Action afterShown)
         {
             s_active = this;
             try
@@ -812,6 +924,9 @@ namespace DshSnip
                 Native.SetActiveWindow(_hwnd);
                 Native.SetFocus(_hwnd);
                 Native.InvalidateRect(_hwnd, IntPtr.Zero, false);
+                // 同步画完第一帧，再让调用方还原宿主窗口。
+                Native.UpdateWindow(_hwnd);
+                if (afterShown != null) afterShown();
 
                 Native.SetTimer(_hwnd, new IntPtr(TimerTimeout), (uint)Math.Max(5000, timeoutMs), IntPtr.Zero);
                 if (_forcedRect.HasValue)
@@ -837,11 +952,30 @@ namespace DshSnip
             {
                 s_active = null;
                 if (_hwnd != IntPtr.Zero) FinishWindow();
+                if (s_profile && s_paintCount > 0)
+                {
+                    double totalMs = s_paintTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    Output.Trace("paint: " + s_paintCount.ToString(CultureInfo.InvariantCulture) + " frames, "
+                        + totalMs.ToString("0.0", CultureInfo.InvariantCulture) + " ms total, "
+                        + (totalMs / s_paintCount).ToString("0.00", CultureInfo.InvariantCulture) + " ms/frame"
+                        + ", blit " + (s_blitTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("0.0", CultureInfo.InvariantCulture) + " ms"
+                        + ", vector " + (s_vectorTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("0.0", CultureInfo.InvariantCulture) + " ms"
+                        + ", area/frame " + ((s_blitArea / Math.Max(1, s_paintCount)) / 1000).ToString(CultureInfo.InvariantCulture) + "k px");
+                    double freq = System.Diagnostics.Stopwatch.Frequency;
+                    Output.Trace("  border " + (s_borderTicks * 1000.0 / freq).ToString("0.0", CultureInfo.InvariantCulture)
+                        + " ms, badge " + (s_badgeTicks * 1000.0 / freq).ToString("0.0", CultureInfo.InvariantCulture)
+                        + " ms, cross " + (s_crossTicks * 1000.0 / freq).ToString("0.0", CultureInfo.InvariantCulture)
+                        + " ms, hint " + (s_hintTicks * 1000.0 / freq).ToString("0.0", CultureInfo.InvariantCulture) + " ms");
+                }
+                if (_dimDc != IntPtr.Zero) Native.DeleteDC(_dimDc);
+                if (_dimBitmap != IntPtr.Zero) Native.DeleteObject(_dimBitmap);
+                if (_frozenDc != IntPtr.Zero) Native.DeleteDC(_frozenDc);
+                if (_frozenBitmap != IntPtr.Zero) Native.DeleteObject(_frozenBitmap);
                 _badgeFont.Dispose();
                 _hintFont.Dispose();
-                _dimBrush.Dispose();
-                _borderPen.Dispose();
-                _borderOuter.Dispose();
+                _dimmed.Dispose();
+                if (_brushWhite != IntPtr.Zero) Native.DeleteObject(_brushWhite);
+                if (_brushBlue != IntPtr.Zero) Native.DeleteObject(_brushBlue);
                 _crossPen.Dispose();
                 _badgeBrush.Dispose();
                 _badgeText.Dispose();
@@ -885,7 +1019,7 @@ namespace DshSnip
                         IntPtr hdc = Native.BeginPaint(hWnd, out paint);
                         try
                         {
-                            overlay.Paint(hdc);
+                            overlay.Paint(hdc, paint.rcPaint);
                         }
                         finally
                         {
@@ -945,7 +1079,7 @@ namespace DshSnip
             {
                 UpdateSelection(x, y);
             }
-            Native.InvalidateRect(_hwnd, IntPtr.Zero, false);
+            RepaintDirty();
         }
 
         private void OnLeftDown(int x, int y)
@@ -955,7 +1089,7 @@ namespace DshSnip
             _anchor = new Point(x, y);
             _selection = Rectangle.Empty;
             Native.SetCapture(_hwnd);
-            Native.InvalidateRect(_hwnd, IntPtr.Zero, false);
+            RepaintDirty();
         }
 
         private void OnLeftUp(int x, int y)
@@ -971,7 +1105,7 @@ namespace DshSnip
             else
             {
                 // 小于 8×8：当作误触，留在框选状态等下一次拖动。
-                Native.InvalidateRect(_hwnd, IntPtr.Zero, false);
+                RepaintDirty();
             }
         }
 
@@ -1085,126 +1219,265 @@ namespace DshSnip
 
         // ---- 绘制 ----
 
-        private void Paint(IntPtr hdc)
+        /// <summary>
+        /// 只重绘「变化过」的区域。整屏每帧重画 3440×2520 的冻结图，GDI+ 一次要
+        /// 15ms 以上，拖动时会明显闪烁/撕裂；这里按「选区外扩 + 十字线细带」精确
+        /// invalidate，配合预合成的压暗底图，单帧只剩几小块。
+        /// </summary>
+        private void RepaintDirty()
         {
+            Rectangle previous = Inflate(_paintedSelection, DirtyMargin);
+            Rectangle current = Inflate(CurrentSelection(), DirtyMargin);
+            // 只画「新旧选区之间差出来的条带」，而不是整个选区：拖动一个角的时候
+            // 通常只有两条窄带需要重画，单帧从 13ms 降到 1ms 以下。
+            foreach (Rectangle band in Difference(previous, current)) Invalidate(band);
+            foreach (Rectangle band in Difference(current, previous)) Invalidate(band);
+            // 角标里的数字会变，位置也跟着选区走，单独补两处。
+            Invalidate(Rectangle.Round(Inflate(Rectangle.Round(SizeBadgeRect(_paintedSelection)), 6)));
+            Invalidate(Rectangle.Round(Inflate(Rectangle.Round(SizeBadgeRect(CurrentSelection())), 6)));
+            if (_paintedHasPointer) InvalidateCrosshair(_paintedPointer);
+            if (_hasPointer) InvalidateCrosshair(_pointer);
+        }
+
+        /// <summary>返回 outer 里没有被 inner 覆盖的部分，最多四条边带。</summary>
+        private static IEnumerable<Rectangle> Difference(Rectangle outer, Rectangle inner)
+        {
+            if (outer.Width <= 0 || outer.Height <= 0) yield break;
+            if (inner.Width <= 0 || inner.Height <= 0)
+            {
+                yield return outer;
+                yield break;
+            }
+            Rectangle overlap = Rectangle.Intersect(outer, inner);
+            if (overlap.Width <= 0 || overlap.Height <= 0)
+            {
+                yield return outer;
+                yield break;
+            }
+            if (overlap.Top > outer.Top) yield return Rectangle.FromLTRB(outer.Left, outer.Top, outer.Right, overlap.Top);
+            if (overlap.Bottom < outer.Bottom) yield return Rectangle.FromLTRB(outer.Left, overlap.Bottom, outer.Right, outer.Bottom);
+            if (overlap.Left > outer.Left) yield return Rectangle.FromLTRB(outer.Left, overlap.Top, overlap.Left, overlap.Bottom);
+            if (overlap.Right < outer.Right) yield return Rectangle.FromLTRB(overlap.Right, overlap.Top, outer.Right, overlap.Bottom);
+        }
+
+        private static Rectangle Inflate(Rectangle rect, int margin)
+        {
+            if (rect.Width <= 0 || rect.Height <= 0) return Rectangle.Empty;
+            return Rectangle.FromLTRB(rect.Left - margin, rect.Top - margin, rect.Right + margin, rect.Bottom + margin);
+        }
+
+        private static Rectangle Union(Rectangle first, Rectangle second)
+        {
+            if (first.Width <= 0 || first.Height <= 0) return second;
+            if (second.Width <= 0 || second.Height <= 0) return first;
+            return Rectangle.Union(first, second);
+        }
+
+        /// <summary>十字线是「整行 + 整列」的两条细带，只需重画带子本身。</summary>
+        private void InvalidateCrosshair(Point point)
+        {
+            Invalidate(new Rectangle(point.X - CrosshairArm, point.Y - CrosshairArm, CrosshairArm * 2, CrosshairArm * 2));
+        }
+
+        private void Invalidate(Rectangle rect)
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            Rectangle clipped = Rectangle.Intersect(rect, new Rectangle(0, 0, _bounds.Width, _bounds.Height));
+            if (clipped.Width <= 0 || clipped.Height <= 0) return;
+            _dirty.Add(clipped);
+            RECT native;
+            native.Left = clipped.Left;
+            native.Top = clipped.Top;
+            native.Right = clipped.Right;
+            native.Bottom = clipped.Bottom;
+            Native.InvalidateRect(_hwnd, ref native, false);
+        }
+
+        private void Paint(IntPtr hdc, RECT paint)
+        {
+            long startedTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            Rectangle bounds = new Rectangle(0, 0, _bounds.Width, _bounds.Height);
+            Rectangle bbox = Rectangle.Intersect(
+                Rectangle.FromLTRB(paint.Left, paint.Top, paint.Right, paint.Bottom),
+                bounds);
+            if (bbox.Width <= 0 || bbox.Height <= 0) return;
+
+            // 用自己记录的脏矩形逐块画：系统给的 rcPaint 只是它们的包围盒，
+            // 按包围盒拷贝会退化回「每次整屏重绘」。
+            List<Rectangle> regions = new List<Rectangle>();
+            foreach (Rectangle rect in _dirty)
+            {
+                Rectangle clipped = Rectangle.Intersect(rect, bbox);
+                if (clipped.Width > 0 && clipped.Height > 0) regions.Add(clipped);
+            }
+            _dirty.Clear();
+            if (regions.Count == 0) regions.Add(bbox);
+
+            Rectangle selection = CurrentSelection();
+
+            // 第一遍：纯 GDI 把两张位图的对应区域贴上去（不经过 GDI+，快且不会
+            // 和后面的矢量绘制交错）。
+            long blitStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            foreach (Rectangle region in regions)
+            {
+                s_blitArea += (long)region.Width * region.Height;
+                if (_dimDc != IntPtr.Zero)
+                {
+                    Native.BitBlt(hdc, region.X, region.Y, region.Width, region.Height,
+                        _dimDc, region.X, region.Y, Native.SRCCOPY);
+                }
+                if (selection.Width >= 1 && selection.Height >= 1 && _frozenDc != IntPtr.Zero)
+                {
+                    Rectangle inside = Rectangle.Intersect(selection, region);
+                    if (inside.Width > 0 && inside.Height > 0)
+                    {
+                        Native.BitBlt(hdc, inside.X, inside.Y, inside.Width, inside.Height,
+                            _frozenDc, inside.X, inside.Y, Native.SRCCOPY);
+                    }
+                }
+            }
+            long blitDone = System.Diagnostics.Stopwatch.GetTimestamp();
+
+            // 第二遍：边框、角标、准星、提示条（GDI+，区域都很小）。
             using (Graphics graphics = Graphics.FromHdc(hdc))
             {
                 graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
-                graphics.DrawImageUnscaled(_frozen, 0, 0);
+                graphics.PixelOffsetMode = PixelOffsetMode.HighSpeed;
 
-                Rectangle selection = CurrentSelection();
-                if (selection.Width >= 1 && selection.Height >= 1)
+                foreach (Rectangle region in regions)
                 {
-                    DimOutside(graphics, selection);
-                    DrawBorder(graphics, selection);
-                    DrawSizeBadge(graphics, selection);
+                    if (selection.Width >= 1 && selection.Height >= 1)
+                    {
+                        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        DrawBorder(hdc, selection, region);
+                        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        DrawSizeBadge(graphics, selection, region);
+                        long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        s_borderTicks += t1 - t0;
+                        s_badgeTicks += t2 - t1;
+                    }
+                    long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    DrawCrosshair(graphics, region);
+                    long t4 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    DrawHint(graphics, region);
+                    long t5 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    s_crossTicks += t4 - t3;
+                    s_hintTicks += t5 - t4;
                 }
-                else
-                {
-                    DimOutside(graphics, Rectangle.Empty);
-                }
-                DrawCrosshair(graphics);
-                DrawHint(graphics);
             }
+            s_blitTicks += blitDone - blitStarted;
+            s_vectorTicks += System.Diagnostics.Stopwatch.GetTimestamp() - blitDone;
+
+            // 记住这一帧画了什么，下一次只重绘差异。
+            _paintedSelection = selection;
+            _paintedHasPointer = _hasPointer;
+            _paintedPointer = _pointer;
+            s_paintTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startedTicks;
+            s_paintCount++;
         }
 
-        /// <summary>把选框之外压暗：画四块半透明黑。</summary>
-        private void DimOutside(Graphics graphics, Rectangle selection)
+        /// <summary>
+        /// 选框边框（1px 白外框 + 2px 蓝内框 + 四角白点）。
+        ///
+        /// 刻意用 GDI 的 FrameRect/FillRect，不用 GDI+ 的 DrawRectangle：GDI+ 给大矩形
+        /// 描抗锯齿边时会按整个包围盒建覆盖缓冲，2800×1640 的选框单这一步就 16ms/帧，
+        /// 拖动时画面就是一段段刷出来的（看起来像闪烁）。GDI 画几条一像素边几乎不花时间。
+        /// </summary>
+        private void DrawBorder(IntPtr hdc, Rectangle selection, Rectangle clip)
         {
-            Rectangle screen = new Rectangle(0, 0, _bounds.Width, _bounds.Height);
-            if (selection.Width < 1 || selection.Height < 1)
+            if (Rectangle.Intersect(Inflate(selection, 8), clip).Width <= 0) return;
+            if (_brushWhite == IntPtr.Zero || _brushBlue == IntPtr.Zero) return;
+
+            RECT outer = ToRect(Rectangle.FromLTRB(selection.Left - 1, selection.Top - 1, selection.Right + 1, selection.Bottom + 1));
+            Native.FrameRect(hdc, ref outer, _brushWhite);
+
+            RECT inner = ToRect(selection);
+            Native.FrameRect(hdc, ref inner, _brushBlue);
+            if (selection.Width > 2 && selection.Height > 2)
             {
-                graphics.FillRectangle(_dimBrush, screen);
-                return;
+                RECT inner2 = ToRect(Rectangle.FromLTRB(selection.Left + 1, selection.Top + 1, selection.Right - 1, selection.Bottom - 1));
+                Native.FrameRect(hdc, ref inner2, _brushBlue);
             }
-            int left = selection.Left;
-            int top = selection.Top;
-            int right = selection.Right;
-            int bottom = selection.Bottom;
-            graphics.FillRectangle(_dimBrush, 0, 0, screen.Width, top);
-            graphics.FillRectangle(_dimBrush, 0, bottom, screen.Width, screen.Height - bottom);
-            graphics.FillRectangle(_dimBrush, 0, top, left, selection.Height);
-            graphics.FillRectangle(_dimBrush, right, top, screen.Width - right, selection.Height);
+
+            // 四角 4px 白点：边框压到深色内容上也看得见。
+            const int size = 4;
+            FillHandle(hdc, new Rectangle(selection.Left - size / 2, selection.Top - size / 2, size, size));
+            FillHandle(hdc, new Rectangle(selection.Right - size / 2, selection.Top - size / 2, size, size));
+            FillHandle(hdc, new Rectangle(selection.Left - size / 2, selection.Bottom - size / 2, size, size));
+            FillHandle(hdc, new Rectangle(selection.Right - size / 2, selection.Bottom - size / 2, size, size));
         }
 
-        private void DrawBorder(Graphics graphics, Rectangle selection)
+        private void FillHandle(IntPtr hdc, Rectangle rect)
         {
-            RectangleF outer = new RectangleF(selection.X - 0.5f, selection.Y - 0.5f, selection.Width + 1f, selection.Height + 1f);
-            graphics.DrawRectangle(_borderOuter, outer.X, outer.Y, outer.Width, outer.Height);
-            RectangleF inner = new RectangleF(selection.X + 0.5f, selection.Y + 0.5f, selection.Width - 1f, selection.Height - 1f);
-            graphics.DrawRectangle(_borderPen, inner.X, inner.Y, inner.Width, inner.Height);
-
-            // 四角 2px 白点，边框落在深色内容上也看得见。
-            using (SolidBrush handle = new SolidBrush(Color.FromArgb(255, 255, 255, 255)))
-            {
-                int size = 4;
-                graphics.FillRectangle(handle, selection.Left - size / 2, selection.Top - size / 2, size, size);
-                graphics.FillRectangle(handle, selection.Right - size / 2, selection.Top - size / 2, size, size);
-                graphics.FillRectangle(handle, selection.Left - size / 2, selection.Bottom - size / 2, size, size);
-                graphics.FillRectangle(handle, selection.Right - size / 2, selection.Bottom - size / 2, size, size);
-            }
+            RECT native = ToRect(rect);
+            Native.FillRect(hdc, ref native, _brushWhite);
         }
 
-        /// <summary>选框左上/左下的「宽 × 高」角标。</summary>
-        private void DrawSizeBadge(Graphics graphics, Rectangle selection)
+        private static RECT ToRect(Rectangle rect)
         {
-            string text = selection.Width.ToString(CultureInfo.InvariantCulture)
-                + " × "
-                + selection.Height.ToString(CultureInfo.InvariantCulture);
-            SizeF measured = graphics.MeasureString(text, _badgeFont);
-            float paddingX = 7f;
-            float paddingY = 4f;
-            float width = measured.Width + paddingX * 2;
-            float height = measured.Height + paddingY * 2;
+            RECT native;
+            native.Left = rect.Left;
+            native.Top = rect.Top;
+            native.Right = rect.Right;
+            native.Bottom = rect.Bottom;
+            return native;
+        }
+
+        /// <summary>尺寸角标的位置与尺寸（大小固定，无需每次量文本）。</summary>
+        private RectangleF SizeBadgeRect(Rectangle selection)
+        {
+            if (selection.Width < 1 || selection.Height < 1) return RectangleF.Empty;
+            float width = _badgeSize.Width;
+            float height = _badgeSize.Height;
             float x = selection.Left;
             float y = selection.Top - height - 6;
             if (y < 4) y = selection.Bottom + 6;
             if (y + height > _bounds.Height - 4) y = Math.Max(4, selection.Top + 6);
             x = Math.Max(4, Math.Min(x, _bounds.Width - width - 4));
+            return new RectangleF(x, y, width, height);
+        }
 
-            RectangleF badge = new RectangleF(x, y, width, height);
+        /// <summary>选框左上/左下的「宽 × 高」角标。</summary>
+        private void DrawSizeBadge(Graphics graphics, Rectangle selection, Rectangle clip)
+        {
+            RectangleF badge = SizeBadgeRect(selection);
+            if (badge.Width <= 0) return;
+            if (Rectangle.Intersect(Rectangle.Round(badge), clip).Width <= 0) return;
             using (GraphicsPath path = RoundedRect(badge, 6f))
             {
                 graphics.FillPath(_badgeBrush, path);
             }
-            graphics.DrawString(text, _badgeFont, _badgeText, x + paddingX, y + paddingY);
+            string text = selection.Width.ToString(CultureInfo.InvariantCulture)
+                + " × "
+                + selection.Height.ToString(CultureInfo.InvariantCulture);
+            graphics.DrawString(text, _badgeFont, _badgeText, badge.X + 7f, badge.Y + 4f);
         }
 
         /// <summary>未拖动时画十字线，方便对准起点。</summary>
-        private void DrawCrosshair(Graphics graphics)
+        private void DrawCrosshair(Graphics graphics, Rectangle clip)
         {
             if (!_hasPointer || _dragging) return;
-            graphics.DrawLine(_crossPen, 0, _pointer.Y, _bounds.Width, _pointer.Y);
-            graphics.DrawLine(_crossPen, _pointer.X, 0, _pointer.X, _bounds.Height);
-            using (Pen contrast = new Pen(Color.FromArgb(90, 0, 0, 0), 1f))
-            {
-                graphics.DrawLine(contrast, 0, _pointer.Y + 1, _bounds.Width, _pointer.Y + 1);
-                graphics.DrawLine(contrast, _pointer.X + 1, 0, _pointer.X + 1, _bounds.Height);
-            }
+            Rectangle area = new Rectangle(_pointer.X - CrosshairArm, _pointer.Y - CrosshairArm, CrosshairArm * 2, CrosshairArm * 2);
+            if (Rectangle.Intersect(area, clip).Width <= 0) return;
+            graphics.DrawLine(_crossPen, _pointer.X - CrosshairArm, _pointer.Y, _pointer.X - 4, _pointer.Y);
+            graphics.DrawLine(_crossPen, _pointer.X + 4, _pointer.Y, _pointer.X + CrosshairArm, _pointer.Y);
+            graphics.DrawLine(_crossPen, _pointer.X, _pointer.Y - CrosshairArm, _pointer.X, _pointer.Y - 4);
+            graphics.DrawLine(_crossPen, _pointer.X, _pointer.Y + 4, _pointer.X, _pointer.Y + CrosshairArm);
         }
 
         /// <summary>屏幕底部居中的操作提示。</summary>
-        private void DrawHint(Graphics graphics)
+        private void DrawHint(Graphics graphics, Rectangle clip)
         {
-            string text = IsChineseUi()
-                ? "拖动框选区域 · Enter 确认 · Esc 取消"
-                : "Drag to select · Enter confirms · Esc cancels";
-            SizeF measured = graphics.MeasureString(text, _hintFont);
-            float width = measured.Width + 20f;
-            float height = measured.Height + 12f;
-            float x = (_bounds.Width - width) / 2f;
-            float y = _bounds.Height - height - 36f;
-            if (y < 4) y = 4;
-            RectangleF badge = new RectangleF(x, y, width, height);
-            using (GraphicsPath path = RoundedRect(badge, 8f))
+            if (Rectangle.Intersect(Rectangle.Round(_hintBadge), clip).Width <= 0) return;
+            using (GraphicsPath path = RoundedRect(_hintBadge, 8f))
             {
                 using (SolidBrush brush = new SolidBrush(Color.FromArgb(215, 24, 24, 27)))
                 {
                     graphics.FillPath(brush, path);
                 }
             }
-            graphics.DrawString(text, _hintFont, _badgeText, x + 10f, y + 6f);
+            graphics.DrawString(_hintText, _hintFont, _badgeText, _hintBadge.X + 10f, _hintBadge.Y + 6f);
         }
 
         private static bool IsChineseUi()
@@ -1401,25 +1674,36 @@ namespace DshSnip
             }
 
             Bitmap frozen = null;
+            bool restored = false;
+            Action restoreHost = delegate
+            {
+                // 还原宿主窗口。正常路径下由 overlay 在首帧画完之后调用，这样窗口
+                // 是在已经盖满屏幕的冻结画面「后面」回来的，用户看不到它闪一下。
+                if (hidden && !restored)
+                {
+                    restored = true;
+                    hider.Restore();
+                }
+            };
             try
             {
-                DateTime started = DateTime.UtcNow;
-                frozen = ScreenCapture.CaptureVirtualScreen(screen.Bounds);
-                long captureMs = (long)(DateTime.UtcNow - started).TotalMilliseconds;
-                Output.Emit("{\"event\":\"capture\",\"mode\":" + Output.Str(mode)
-                    + ",\"captureMs\":" + Output.Num(captureMs) + "}");
-            }
-            finally
-            {
-                // 抓完立刻还原宿主窗口：用户看到的是冻结画面，窗口没必要继续藏着。
-                if (hidden) hider.Restore();
-            }
+                try
+                {
+                    DateTime started = DateTime.UtcNow;
+                    frozen = ScreenCapture.CaptureVirtualScreen(screen.Bounds);
+                    long captureMs = (long)(DateTime.UtcNow - started).TotalMilliseconds;
+                    Output.Emit("{\"event\":\"capture\",\"mode\":" + Output.Str(mode)
+                        + ",\"captureMs\":" + Output.Num(captureMs) + "}");
+                }
+                catch
+                {
+                    restoreHost();
+                    throw;
+                }
 
-            try
-            {
                 SnipOverlay overlay = new SnipOverlay(screen.Bounds, frozen, forcedRect);
                 Output.Emit("{\"event\":\"overlays-ready\",\"displays\":" + Output.Num(ScreenCapture.MonitorCount()) + "}");
-                OverlayResult result = overlay.Run(timeoutMs);
+                OverlayResult result = overlay.Run(timeoutMs, restoreHost);
 
                 if (!result.Confirmed)
                 {
@@ -1457,7 +1741,8 @@ namespace DshSnip
             }
             finally
             {
-                frozen.Dispose();
+                restoreHost();
+                if (frozen != null) frozen.Dispose();
             }
         }
 
