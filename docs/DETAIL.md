@@ -62,6 +62,8 @@ Both platforms keep DSH out of the shot, but the system capabilities differ:
 
   After hiding, the helper calls `DwmFlush()` and waits 80 ms before the `BitBlt`, so it cannot capture a frame that still contains the window.
 
+  One practical wrinkle: the process running the plugin Host is an Electron child process with no window of its own — the window belongs to another process with the same executable. When `--pid` yields no visible window, the helper looks for top-level windows by executable path as well; otherwise hide mode would have nothing to move out of the way and DSH would end up in the shot.
+
 ## Permissions
 
 - **macOS**: the first capture requires **Screen Recording** for DeepSeek Harness (System Settings → Privacy & Security → Screen Recording). No Accessibility permission is needed.

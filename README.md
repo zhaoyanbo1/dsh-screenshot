@@ -10,6 +10,10 @@ A screenshot button for the [DeepSeek Harness](https://github.com/deepseek-ai/de
 
 ![The screenshot button in the composer tool row](docs/preview.png)
 
+On Windows the same button sits between the permission selector and the model picker:
+
+![The screenshot button on Windows](docs/preview-windows.png)
+
 ## Why
 
 Pasting a screenshot into an agent conversation is a normal part of asking a question about a UI, an error, or a chart — but it usually means switching to another capture app, saving a file, and hunting for it in a file picker. This plugin puts native region capture directly in the composer:
