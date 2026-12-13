@@ -673,17 +673,11 @@ namespace DshSnip
                 bool moved = Native.SetWindowPos(
                     hWnd, IntPtr.Zero, parkX, parkY, 0, 0,
                     Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
-                Output.Trace("park: hwnd=" + hWnd.ToInt64() + " target=" + parkX + "," + parkY
-                    + " size=" + width + "x" + height + " moved=" + moved);
                 if (moved)
                 {
                     Thread.Sleep(120);
                     RECT parked;
-                    bool read = Native.GetWindowRect(hWnd, out parked);
-                    bool outside = read && IsOutside(parked, virtualBounds);
-                    Output.Trace("park result: read=" + read + " rect=" + parked.Left + "," + parked.Top
-                        + "," + parked.Right + "," + parked.Bottom + " outside=" + outside
-                        + " virtual=" + virtualBounds);
+                    bool outside = Native.GetWindowRect(hWnd, out parked) && IsOutside(parked, virtualBounds);
                     if (outside)
                     {
                         Method = HideMethod.Offscreen;
@@ -807,17 +801,6 @@ namespace DshSnip
         private IntPtr _brushWhite = IntPtr.Zero;
         private IntPtr _brushBlue = IntPtr.Zero;
         private readonly List<Rectangle> _dirty = new List<Rectangle>();
-        private static long s_paintTicks;
-        private static int s_paintCount;
-        private static long s_blitTicks;
-        private static long s_vectorTicks;
-        private static long s_blitArea;
-        private static long s_borderTicks;
-        private static long s_badgeTicks;
-        private static long s_crossTicks;
-        private static long s_hintTicks;
-        /// <summary>DSH_SCREENSHOT_DEBUG=1 时在退出前打印重绘耗时（排查闪烁用）。</summary>
-        private static readonly bool s_profile = Environment.GetEnvironmentVariable("DSH_SCREENSHOT_DEBUG") == "1";
 
         /// <summary>上一次真正画到屏幕上的状态，用来算「只重绘变化区域」。</summary>
         private Rectangle _paintedSelection = Rectangle.Empty;
@@ -952,21 +935,6 @@ namespace DshSnip
             {
                 s_active = null;
                 if (_hwnd != IntPtr.Zero) FinishWindow();
-                if (s_profile && s_paintCount > 0)
-                {
-                    double totalMs = s_paintTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                    Output.Trace("paint: " + s_paintCount.ToString(CultureInfo.InvariantCulture) + " frames, "
-                        + totalMs.ToString("0.0", CultureInfo.InvariantCulture) + " ms total, "
-                        + (totalMs / s_paintCount).ToString("0.00", CultureInfo.InvariantCulture) + " ms/frame"
-                        + ", blit " + (s_blitTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("0.0", CultureInfo.InvariantCulture) + " ms"
-                        + ", vector " + (s_vectorTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("0.0", CultureInfo.InvariantCulture) + " ms"
-                        + ", area/frame " + ((s_blitArea / Math.Max(1, s_paintCount)) / 1000).ToString(CultureInfo.InvariantCulture) + "k px");
-                    double freq = System.Diagnostics.Stopwatch.Frequency;
-                    Output.Trace("  border " + (s_borderTicks * 1000.0 / freq).ToString("0.0", CultureInfo.InvariantCulture)
-                        + " ms, badge " + (s_badgeTicks * 1000.0 / freq).ToString("0.0", CultureInfo.InvariantCulture)
-                        + " ms, cross " + (s_crossTicks * 1000.0 / freq).ToString("0.0", CultureInfo.InvariantCulture)
-                        + " ms, hint " + (s_hintTicks * 1000.0 / freq).ToString("0.0", CultureInfo.InvariantCulture) + " ms");
-                }
                 if (_dimDc != IntPtr.Zero) Native.DeleteDC(_dimDc);
                 if (_dimBitmap != IntPtr.Zero) Native.DeleteObject(_dimBitmap);
                 if (_frozenDc != IntPtr.Zero) Native.DeleteDC(_frozenDc);
@@ -1285,7 +1253,6 @@ namespace DshSnip
 
         private void Paint(IntPtr hdc, RECT paint)
         {
-            long startedTicks = System.Diagnostics.Stopwatch.GetTimestamp();
             Rectangle bounds = new Rectangle(0, 0, _bounds.Width, _bounds.Height);
             Rectangle bbox = Rectangle.Intersect(
                 Rectangle.FromLTRB(paint.Left, paint.Top, paint.Right, paint.Bottom),
@@ -1307,10 +1274,8 @@ namespace DshSnip
 
             // 第一遍：纯 GDI 把两张位图的对应区域贴上去（不经过 GDI+，快且不会
             // 和后面的矢量绘制交错）。
-            long blitStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             foreach (Rectangle region in regions)
             {
-                s_blitArea += (long)region.Width * region.Height;
                 if (_dimDc != IntPtr.Zero)
                 {
                     Native.BitBlt(hdc, region.X, region.Y, region.Width, region.Height,
@@ -1326,7 +1291,6 @@ namespace DshSnip
                     }
                 }
             }
-            long blitDone = System.Diagnostics.Stopwatch.GetTimestamp();
 
             // 第二遍：边框、角标、准星、提示条（GDI+，区域都很小）。
             using (Graphics graphics = Graphics.FromHdc(hdc))
@@ -1339,31 +1303,17 @@ namespace DshSnip
                 // 避免多个相交条带让半透明角标和提示反复叠色。
                 if (selection.Width >= 1 && selection.Height >= 1)
                 {
-                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     DrawBorder(hdc, selection, bbox);
-                    long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
                     DrawSizeBadge(graphics, selection, bbox);
-                    long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    s_borderTicks += t1 - t0;
-                    s_badgeTicks += t2 - t1;
                 }
-                long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
                 DrawCrosshair(graphics, bbox);
-                long t4 = System.Diagnostics.Stopwatch.GetTimestamp();
                 DrawHint(graphics, bbox);
-                long t5 = System.Diagnostics.Stopwatch.GetTimestamp();
-                s_crossTicks += t4 - t3;
-                s_hintTicks += t5 - t4;
             }
-            s_blitTicks += blitDone - blitStarted;
-            s_vectorTicks += System.Diagnostics.Stopwatch.GetTimestamp() - blitDone;
 
             // 记住这一帧画了什么，下一次只重绘差异。
             _paintedSelection = selection;
             _paintedCrosshair = _hasPointer && !_dragging;
             _paintedPointer = _pointer;
-            s_paintTicks += System.Diagnostics.Stopwatch.GetTimestamp() - startedTicks;
-            s_paintCount++;
         }
 
         /// <summary>
