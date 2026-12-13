@@ -63,7 +63,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/zhaoyanbo1/dsh-screenshot",
-            "commit": "694f8ac6acd925fbdff594eb99e38b115b369429"
+            "commit": "45cfa1ff0b4730fd9ed4b1e83ff6f9aa672aba95"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.3 <0.3.0-0 || ^0.3.0-rc.1"
