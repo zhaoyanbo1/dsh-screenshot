@@ -5,8 +5,8 @@
     "zh": "对话框截图"
   },
   "description": {
-    "en": "A macOS region-capture plugin for the DeepSeek Harness composer.",
-    "zh": "面向 DeepSeek Harness 对话框的 macOS 框选截图插件。"
+    "en": "A region-capture plugin for the DeepSeek Harness composer on macOS and Windows.",
+    "zh": "面向 DeepSeek Harness 对话框的 macOS / Windows 框选截图插件。"
   },
   "metadata": {
     "categories": {
@@ -22,20 +22,20 @@
   },
   "plugins": [
     {
-      "name": "dsh-screenshot-macos",
+      "name": "dsh-screenshot",
       "title": {
         "en": "Composer screenshot",
         "zh": "对话框截图"
       },
       "description": {
-        "en": "Adds a screenshot button to the composer tool row: drag-select any part of the screen and the image lands in the draft as an attachment. Two modes: hide this window while capturing, or keep it visible.",
-        "zh": "在对话框工具行加入截图按钮：框选屏幕区域后，图片直接作为附件插入对话。支持「截屏时隐藏当前窗口」与「保持窗口可见」两种模式。"
+        "en": "Adds a screenshot button to the composer tool row: drag-select any part of the screen and the image lands in the draft as an attachment. Works on macOS and Windows, with hide-this-window and keep-window modes.",
+        "zh": "在对话框工具行加入截图按钮：框选屏幕区域后，图片直接作为附件插入对话。macOS 与 Windows 都可用，支持「截屏时隐藏当前窗口」与「保持窗口可见」两种模式。"
       },
-      "icon": "https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot-macos/main/icon.svg",
+      "icon": "https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/icon.svg",
       "author": "zhaoyanbo1",
-      "homepage": "https://github.com/zhaoyanbo1/dsh-screenshot-macos#readme",
+      "homepage": "https://github.com/zhaoyanbo1/dsh-screenshot#readme",
       "repository": {
-        "url": "https://github.com/zhaoyanbo1/dsh-screenshot-macos"
+        "url": "https://github.com/zhaoyanbo1/dsh-screenshot"
       },
       "metadata": {
         "category": "ui",
@@ -47,34 +47,26 @@
           "screenshot",
           "screen-capture",
           "snip",
-          "macos"
+          "macos",
+          "windows",
+          "win32",
+          "csharp",
+          "screencapturekit"
         ],
         "labels": [],
         "sortKeys": {}
       },
       "versions": [
         {
-          "version": "0.1.1",
-          "publishTimestamp": 1796611026,
+          "version": "0.2.0",
+          "publishTimestamp": 1797168580,
           "source": {
             "type": "git",
-            "url": "https://github.com/zhaoyanbo1/dsh-screenshot-macos",
-            "commit": "abdb527e8dc7bab30825944d2f4c94ee1835c649"
+            "url": "https://github.com/zhaoyanbo1/dsh-screenshot",
+            "commit": "694f8ac6acd925fbdff594eb99e38b115b369429"
           },
           "engines": {
-            "dsh": ">=0.2.2-rc.3 <0.3.0-0"
-          }
-        },
-        {
-          "version": "0.1.0",
-          "publishTimestamp": 1796539600,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/zhaoyanbo1/dsh-screenshot-macos",
-            "commit": "d7dbbd957c69671a323665cb2c947ffb1ef666d9"
-          },
-          "engines": {
-            "dsh": ">=0.2.2-rc.3 <0.3.0-0"
+            "dsh": ">=0.2.2-rc.3 <0.3.0-0 || ^0.3.0-rc.1"
           }
         }
       ]
