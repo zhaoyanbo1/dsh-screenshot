@@ -361,6 +361,15 @@ namespace DshSnip
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         internal static extern IntPtr GetModuleHandle(string moduleName);
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        internal static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
+
+        [DllImport("kernel32.dll")]
+        internal static extern bool CloseHandle(IntPtr handle);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        internal static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
+
         [DllImport("dwmapi.dll")]
         internal static extern int DwmSetWindowAttribute(IntPtr hWnd, int attribute, ref int value, int size);
 
@@ -489,16 +498,68 @@ namespace DshSnip
         /// <summary>
         /// 找目标进程面积最大的可见顶层窗口。DSH 桌面版是 Electron，
         /// pid 下还有一堆隐藏/辅助窗口，所以按面积挑主窗口。
+        ///
+        /// 注意：跑插件 Host 的是 Electron 的一个子进程，它自己**没有窗口**，
+        /// 真正画界面的是同一个可执行文件的另一个进程。所以按 pid 找不到时，
+        /// 再按「可执行文件路径相同」兜一次——不然 hide 模式会找不到窗口可藏。
         /// </summary>
         internal static IntPtr LargestWindowForProcess(int processId)
         {
+            IntPtr exact = LargestVisible(processId, null);
+            if (exact != IntPtr.Zero) return exact;
+
+            string imagePath = ImagePath((uint)processId);
+            if (string.IsNullOrEmpty(imagePath)) return IntPtr.Zero;
+            return LargestVisible(0, imagePath);
+        }
+
+        private static readonly Dictionary<uint, string> ImagePaths = new Dictionary<uint, string>();
+
+        /// <summary>读进程的可执行文件完整路径（读不到返回 null）。</summary>
+        private static string ImagePath(uint processId)
+        {
+            string cached;
+            if (ImagePaths.TryGetValue(processId, out cached)) return cached;
+            string path = null;
+            // PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            IntPtr handle = Native.OpenProcess(0x1000, false, processId);
+            if (handle != IntPtr.Zero)
+            {
+                try
+                {
+                    StringBuilder buffer = new StringBuilder(1024);
+                    int size = buffer.Capacity;
+                    if (Native.QueryFullProcessImageName(handle, 0, buffer, ref size)) path = buffer.ToString();
+                }
+                finally
+                {
+                    Native.CloseHandle(handle);
+                }
+            }
+            ImagePaths[processId] = path;
+            return path;
+        }
+
+        /// <summary>按 pid 或按可执行文件路径找最大的可见顶层窗口。</summary>
+        private static IntPtr LargestVisible(int processId, string imagePath)
+        {
+            uint self = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
             IntPtr best = IntPtr.Zero;
             long bestArea = 0;
             Native.EnumWindowsDelegate callback = delegate(IntPtr hWnd, IntPtr param)
             {
                 uint owner;
                 Native.GetWindowThreadProcessId(hWnd, out owner);
-                if (owner != (uint)processId) return true;
+                if (processId != 0)
+                {
+                    if (owner != (uint)processId) return true;
+                }
+                else
+                {
+                    if (owner == self) return true;
+                    string candidate = ImagePath(owner);
+                    if (candidate == null || string.Equals(candidate, imagePath, StringComparison.OrdinalIgnoreCase) == false) return true;
+                }
                 if (!Native.IsWindowVisible(hWnd)) return true;
                 if ((Native.GetWindowLong(hWnd, Native.GWL_EXSTYLE) & Native.WS_EX_TOOLWINDOW) != 0) return true;
 
