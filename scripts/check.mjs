@@ -84,6 +84,72 @@ for (const file of ['README.md', 'README.zh.md', 'LICENSE', 'docs/DETAIL.md', 'd
 const icon = await stat(path.join(root, 'icon.svg'))
 check(icon.size <= 256 * 1024, `icon.svg is ${icon.size} bytes (<= 256 KiB)`)
 
+// 落地页：单文件双语页面，必须和它内嵌的中文词典完全对齐。
+const pagePath = 'docs/index.html'
+check(await exists(pagePath), `${pagePath} exists`)
+if (await exists(pagePath)) {
+  const page = await readFile(path.join(root, pagePath), 'utf8')
+  check(/<html[^>]*\slang=/.test(page), 'landing page declares a default language')
+  const dictBlock = /<script[^>]*id=["']dsh-shot-i18n["'][^>]*>([\s\S]*?)<\/script>/.exec(page)
+  check(dictBlock !== null, 'landing page embeds its translation dictionary')
+
+  let dict = null
+  if (dictBlock !== null) {
+    try {
+      dict = JSON.parse(dictBlock[1])
+    } catch {
+      dict = null
+    }
+  }
+  check(dict !== null && typeof dict === 'object', 'landing page dictionary is valid JSON')
+
+  const marked = new Set()
+  for (const match of page.matchAll(/data-i18n(?:-content)?=["']([^"']+)["']/g)) marked.add(match[1])
+  check(marked.size >= 100, `landing page marks ${marked.size} translatable strings`)
+
+  if (dict !== null && typeof dict === 'object') {
+    const known = new Set(Object.keys(dict))
+    const missing = [...marked].filter((key) => known.has(key) === false)
+    check(missing.length === 0, `every marked string has a translation (missing: ${missing.slice(0, 6).join(', ') || 'none'})`)
+    // 词典里多出来的键只允许被脚本直接引用（如复制提示），不能是死条目。
+    const outside = dictBlock === null ? page : page.replace(dictBlock[0], '')
+    const unused = [...known].filter((key) => marked.has(key) === false && outside.includes(key) === false)
+    check(unused.length === 0, `no unused translations (unused: ${unused.slice(0, 6).join(', ') || 'none'})`)
+    const blank = Object.entries(dict).filter(([, value]) => typeof value !== 'string' || value.trim() === '')
+    check(blank.length === 0, `every translation is a non-empty string (blank: ${blank.slice(0, 6).map(([key]) => key).join(', ') || 'none'})`)
+    // 中文词典里残留纯英文说明漏翻；产品名/版本号这类条目允许保持原样。
+    const keepAsIs = new Set(['install.req.win.title'])
+    const isRawEnglish = ([key, value]) =>
+      keepAsIs.has(key) === false &&
+      typeof value === 'string' &&
+      /[A-Za-z]{4,}/.test(value) &&
+      /[\u4e00-\u9fff]/.test(value) === false &&
+      /^[\x00-\x7F\s]*$/.test(value)
+    const rawEnglish = Object.entries(dict).filter(isRawEnglish)
+    check(rawEnglish.length === 0, `translations are actually translated (english-only: ${rawEnglish.slice(0, 6).map(([key]) => key).join(', ') || 'none'})`)
+  }
+
+  for (const match of page.matchAll(/src=["']([^"']*?)["']/g)) {
+    const src = match[1]
+    if (/^(?:https?:|data:|\/\/)/.test(src)) continue
+    check(await exists(path.posix.join('docs', src)), `${pagePath} asset ${src} exists`)
+  }
+}
+
+// 两份 README 必须能互相切换语言，并且指向落地页和真实存在的仓库文件。
+const readmes = { 'README.md': 'README.zh.md', 'README.zh.md': 'README.md' }
+for (const [file, other] of Object.entries(readmes)) {
+  const doc = await readFile(path.join(root, file), 'utf8')
+  const prose = doc.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '')
+  check(prose.includes(`](${other})`), `${file} links to ${other}`)
+  check(prose.includes('docs/index.html'), `${file} links to the landing page`)
+  for (const match of prose.matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)) {
+    const target = match[1].split('#')[0]
+    if (target === '' || /^(?:[a-z]+:|\/\/)/.test(target)) continue
+    check(await exists(target), `${file} link ${target} resolves`)
+  }
+}
+
 const index = await readJson('market/index.json')
 check(index.format === 1, 'market index uses format 1')
 check(typeof index.title?.en === 'string', 'market index title.en is set')

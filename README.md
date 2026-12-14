@@ -1,10 +1,12 @@
 # dsh-screenshot
 
+**English** | [简体中文](README.zh.md)
+
 [![license](https://img.shields.io/badge/license-MIT-4D6BFE)](LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.2--rc.3%2B-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.2.2--rc.3%20%E2%86%92%200.3.x-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 [![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-4D6BFE)]()
 
-> Not on npm: install from the Git spec (`github:zhaoyanbo1/dsh-screenshot`), or add this repository's plugin index in **Plugins → Discover**. Typing the bare package name will 404.
+> **Not on npm.** Install from the Git spec (`github:zhaoyanbo1/dsh-screenshot`) or add this repository's plugin index in **Plugins → Discover**. Typing the bare package name will 404.
 
 A screenshot button for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) composer on **macOS and Windows**: drag-select any region of the screen and the image lands in the draft as an attachment, ready to send with your message.
 
@@ -13,6 +15,8 @@ A screenshot button for the [DeepSeek Harness](https://github.com/deepseek-ai/de
 On Windows the same button sits between the permission selector and the model picker:
 
 ![The screenshot button on Windows](docs/preview-windows.png)
+
+**Other reading:** the bilingual landing page — [docs/index.html](docs/index.html) (English/中文 switch, download, setup, tutorial, FAQ) — and the design notes in [docs/DETAIL.md](docs/DETAIL.md).
 
 ## Why
 
@@ -24,14 +28,22 @@ Pasting a screenshot into an agent conversation is a normal part of asking a que
 - **Same path as a paste** — the PNG becomes a real composer attachment, so thumbnails, previews, and sending behave exactly like a pasted image.
 - **Local only** — no network requests, no telemetry, no upload service.
 
-## Install
+## Download and install
 
-Requirements, per platform:
+Three ways in. All of them install the same bundle; pick whichever fits how you work.
+
+| Route | Best for | What you type or click |
+| --- | --- | --- |
+| **CLI** (fastest) | one command, scripted setups | `dsh plugin --profile desktop add github:zhaoyanbo1/dsh-screenshot` |
+| **Plugins page** | no terminal | **Plugins → Add plugin → Install a third-party plugin** → the Git spec |
+| **Plugin market** | staying updated from the UI | add the index URL below in **Plugins → Discover → Add index source** |
+
+### Requirements
 
 | Platform | DSH | Extra toolchain |
 | --- | --- | --- |
-| **macOS 14+** | 0.2.2-rc.3 or newer, graphical client | Xcode Command Line Tools (or Xcode) — `xcode-select --install` |
-| **Windows 10/11** | 0.2.2-rc.3 or newer, graphical client | none — the helper is built by the `.NET Framework` compiler that ships with Windows |
+| **macOS 14+** | 0.2.2-rc.3 or newer (0.3 line included), graphical client | Xcode Command Line Tools (or Xcode) — `xcode-select --install` |
+| **Windows 10/11** | 0.2.2-rc.3 or newer (0.3 line included), graphical client | none — the helper is built by the `.NET Framework` compiler that ships with Windows |
 
 The button lives in the composer tool row, so the TUI has nowhere to put it.
 
@@ -63,20 +75,104 @@ The repository ships a format-1 index at `https://raw.githubusercontent.com/zhao
 
 Point **Add plugin → Install a third-party plugin** at the absolute path of a clone; edits load after a restart, which is the fastest loop while developing.
 
+### Staying up to date
+
+Re-run the install command with the same spec, or use **Update** in **Plugins → Discover** when you installed through the index. DSH keeps the previous copy until the new one activates, so a failed update does not leave you without a button. After updating, take one capture to confirm the native helper still runs; it is rebuilt automatically when its source changes.
+
+### Uninstall
+
+Remove the bundle on the **Plugins** page. Optionally delete the cache directory (see [Files and cache](#files-and-cache)) — it is rebuilt on the next capture.
+
 ### Why other hosts refuse to install it
 
 `package.json` declares `dsh.bundle.platforms: ["darwin", "win32"]`, so DSH refuses the install on Linux with `unsupported-platform` instead of mounting a bundle whose native half cannot exist there.
 
-## Usage
+## Usage tutorial
 
-The button sits in the composer tool row, to the right of **+**. Click it to capture with the current mode; click the small arrow or right-click the button to switch modes.
+### 1. Find the button
+
+Open any conversation in the graphical client. In the input row, to the right of **+**, there is a button drawn as four corner brackets around a dot — the capture button. Its caret opens the mode menu.
+
+### 2. Grant screen recording once (macOS)
+
+The first capture triggers the system prompt. Allow **DeepSeek Harness** in **System Settings → Privacy & Security → Screen Recording**, then relaunch the app so the permission takes effect. This is a macOS requirement, not a plugin setting; Windows needs nothing.
+
+### 3. Take a capture
+
+1. Click the button (or press `⌃⌥⌘1` on macOS / `Ctrl+Alt+1` on Windows for the default mode).
+2. The screen freezes and dims. Drag a rectangle around what you want.
+3. Press `Enter` to confirm.
+4. The image appears as a thumbnail in your draft — the same draft you were typing in. Nothing is sent yet.
+5. Add your question and press send.
+
+`Esc`, a right-click, or waiting five minutes cancels the selection. Drags smaller than 8×8 pixels are treated as accidental clicks and ignored.
+
+### 4. Choose a mode
+
+Click the caret next to the button, or right-click the button itself:
 
 | Mode | What ends up in the image | macOS | Windows |
 | --- | --- | --- | --- |
 | **Capture without this window** (default) | The screen below the DSH window — DSH itself is not in the shot | `⌃⌥⌘1` | `Ctrl+Alt+1` |
 | **Capture with window visible** | The screen as displayed, including the DSH window | `⌃⌥⌘2` | `Ctrl+Alt+2` |
 
-The screen freezes and dims; drag a region, then press `Enter` to confirm. `Esc`, a right-click, or a 5-minute timeout cancels. Drags smaller than 8×8 pixels are ignored as accidental clicks. The image is inserted into the draft, not sent — add your text and press send when ready.
+The choice is remembered per browser origin, so the next capture starts in the same mode.
+
+### 5. Multiple displays
+
+Every display gets its own selector panel and the whole virtual desktop is selectable. On macOS the freeze frame is taken once per display, so a selection that starts on one screen and ends on another still yields what you saw. On Windows the capture is one virtual-screen bitmap, so the crop is taken from the same frame.
+
+### 6. Re-capture or inspect
+
+Take as many captures as you like in one draft; each becomes its own attachment. The last 20 captures stay in the cache directory, and the draft preview opens the PNG that was inserted.
+
+## Configuration
+
+There is **no settings page and no plugin config block** — nothing to fill in before use. Everything below is what you can change, and how.
+
+### Modes and shortcuts
+
+| Setting | Where to change it | Default |
+| --- | --- | --- |
+| Capture mode | caret next to the button, right-click the button, or the shortcuts below | without this window (`hide`) |
+| Mode shortcut (macOS) | fixed | `⌃⌥⌘1` = without window, `⌃⌥⌘2` = with window |
+| Mode shortcut (Windows) | fixed | `Ctrl+Alt+1` / `Ctrl+Alt+2` |
+
+The shortcuts require the modifiers shown and ignore `Shift`. They work while the composer has focus, and they both run a capture and set the mode, so the menu and the keyboard never disagree.
+
+### Environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `DSH_SCREENSHOT_DEBUG=1` | Lets `POST /dsh-screenshot/capture` accept a `debugRect` (`{x, y, width, height}`, absolute screen coordinates) and skip the interactive selection. Intended for automated checks; off by default. |
+
+Set it on the process that runs DSH, e.g. `DSH_SCREENSHOT_DEBUG=1 dsh web`.
+
+### Files and cache
+
+| Item | macOS | Windows |
+| --- | --- | --- |
+| Cache directory | `~/Library/Caches/dsh-screenshot` | `%LOCALAPPDATA%\dsh-screenshot` |
+| Compiled helper | `.../dsh-snip` | `.../dsh-snip.exe` |
+| Captures | `.../captures/shot-<id>.png` | `.../captures/shot-<id>.png` |
+| Diagnostics | `.../diag.log` | `.../diag.log` |
+
+Fixed limits, not configurable: the cache keeps the **20** most recent captures, the selector cancels after **5 minutes**, and the helper build has a **180-second** timeout. Deleting the cache directory is always safe — the helper is recompiled and the folders recreated on the next capture.
+
+### Host routes
+
+The host half serves these same-origin routes under `/dsh-screenshot`, authenticated like the rest of the app UI:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/dsh-screenshot/status`, `/dsh-screenshot/` | platform, supported flag, helper path/state, cache paths |
+| `POST` | `/dsh-screenshot/capture` | run a capture (`mode`: `hide` \| `keep`, optional `debugRect`) |
+| `POST` | `/dsh-screenshot/warmup` | compile the helper without taking a capture |
+| `POST` | `/dsh-screenshot/diag` | append a client diagnostic record to `diag.log` |
+| `GET` | `/dsh-screenshot/diag?lines=200` | read the tail of `diag.log` |
+| `GET` | `/dsh-screenshot/captures/<id>.png` | the PNG for a capture (404 once pruned) |
+
+`/status` is the quickest way to check an install from the outside: it answers even when the button is not rendering.
 
 ## How it works
 
@@ -110,11 +206,10 @@ Read [docs/DETAIL.md](docs/DETAIL.md) for the full design, routes, and implement
 | Capture fails or the selector never appears on Windows | Security software may be blocking `dsh-snip.exe`; allow it, then restart DeepSeek Harness. |
 | The first capture is slow | Expected: the helper is compiled on first use. Later captures start in well under a second. |
 | A region is black or empty | Some DRM-protected players and secure windows cannot be captured by either backend. |
-| Stale images or logs | Delete the cache directory (below); it is rebuilt on the next capture. |
+| Stale images or logs | Delete the cache directory (above); it is rebuilt on the next capture. |
+| The button disappeared after a DSH upgrade | Check that the installed version's `engines.dsh` covers your DSH; update the bundle, then restart. |
 
 Client diagnostics are appended to `diag.log` in the cache directory; the Host also reports helper state at `GET /dsh-screenshot/status`.
-
-To remove the plugin, uninstall it on the **Plugins** page and optionally delete the cache directory above.
 
 ## Privacy
 
@@ -155,6 +250,8 @@ Debug helpers, both opt-in:
 
 - Start DSH with `DSH_SCREENSHOT_DEBUG=1` to let `POST /dsh-screenshot/capture` accept a `debugRect` (`{x, y, width, height}`, absolute screen coordinates) and skip the interactive selection.
 - With the web console open, `window.__dshScreenshot.run('hide' | 'keep')` re-runs a capture and `.report()` posts client diagnostics to the Host log.
+
+The landing page is a single self-contained file, [docs/index.html](docs/index.html): open it directly in a browser, or publish it with GitHub Pages. `node scripts/check.mjs` verifies that every translatable string in it has a Chinese counterpart.
 
 ## Plugin markets
 
