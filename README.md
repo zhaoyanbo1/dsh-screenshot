@@ -16,7 +16,7 @@ On Windows the same button sits between the permission selector and the model pi
 
 ![The screenshot button on Windows](docs/preview-windows.png)
 
-**Other reading:** the bilingual landing page — [docs/index.html](docs/index.html) (English/中文 switch, download, setup, tutorial, FAQ) — and the design notes in [docs/DETAIL.md](docs/DETAIL.md).
+**Landing page:** [zhaoyanbo1.github.io/dsh-screenshot](https://zhaoyanbo1.github.io/dsh-screenshot/) — the bilingual page (English/中文, download, setup, tutorial, FAQ); its source is [docs/index.html](docs/index.html). The design notes live in [docs/DETAIL.md](docs/DETAIL.md).
 
 ## Why
 
@@ -251,7 +251,7 @@ Debug helpers, both opt-in:
 - Start DSH with `DSH_SCREENSHOT_DEBUG=1` to let `POST /dsh-screenshot/capture` accept a `debugRect` (`{x, y, width, height}`, absolute screen coordinates) and skip the interactive selection.
 - With the web console open, `window.__dshScreenshot.run('hide' | 'keep')` re-runs a capture and `.report()` posts client diagnostics to the Host log.
 
-The landing page is a single self-contained file, [docs/index.html](docs/index.html): open it directly in a browser, or publish it with GitHub Pages. `node scripts/check.mjs` verifies that every translatable string in it has a Chinese counterpart.
+The landing page is a single self-contained file, [docs/index.html](docs/index.html), published with GitHub Pages from `main` / `docs`: [zhaoyanbo1.github.io/dsh-screenshot](https://zhaoyanbo1.github.io/dsh-screenshot/). Open the file directly to preview; `node scripts/check.mjs` verifies that every translatable string has a Chinese counterpart and that every page asset exists.
 
 ## Plugin markets
 

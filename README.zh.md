@@ -16,7 +16,7 @@ Windows 上按钮在权限选择器和模型选择器之间：
 
 ![Windows 上的截图按钮](docs/preview-windows.png)
 
-**其他阅读材料：** 中英双语的落地页 —— [docs/index.html](docs/index.html)（中英切换、下载、配置、教程、常见问题），以及实现细节 [docs/DETAIL.zh.md](docs/DETAIL.zh.md)。
+**在线页面：** [zhaoyanbo1.github.io/dsh-screenshot](https://zhaoyanbo1.github.io/dsh-screenshot/) —— 中英双语的落地页（中英切换、下载、配置、教程、常见问题），源文件是 [docs/index.html](docs/index.html)。实现细节见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md)。
 
 ## 为什么
 
@@ -251,7 +251,7 @@ xcrun swiftc -O -parse-as-library -o /tmp/dsh-snip native/dsh-snip.swift \
 - 用 `DSH_SCREENSHOT_DEBUG=1` 启动 DSH 后，`POST /dsh-screenshot/capture` 才接受 `debugRect`（`{x, y, width, height}`，绝对屏幕坐标），跳过交互式框选。
 - 打开 Web 控制台后，`window.__dshScreenshot.run('hide' | 'keep')` 可以复跑一次截图，`.report()` 会把前端诊断写到宿主日志。
 
-落地页是一个自包含的单文件 [docs/index.html](docs/index.html)：直接用浏览器打开即可，也可以用 GitHub Pages 发布。`node scripts/check.mjs` 会校验它里面每一条可翻译文案都有对应的中文。
+落地页是一个自包含的单文件 [docs/index.html](docs/index.html)，已经用 GitHub Pages 从 `main` 分支的 `docs` 目录发布：[zhaoyanbo1.github.io/dsh-screenshot](https://zhaoyanbo1.github.io/dsh-screenshot/)。本地直接打开该文件即可预览；`node scripts/check.mjs` 会校验每一条可翻译文案都有对应的中文，以及页面引用的每个资源都存在。
 
 ## 插件市场
 
