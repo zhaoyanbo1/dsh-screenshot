@@ -3,10 +3,11 @@
 [English](README.md) | **简体中文**
 
 [![license](https://img.shields.io/badge/license-MIT-4D6BFE)](LICENSE)
+[![npm](https://img.shields.io/npm/v/@zhaoyanbo/dsh-screenshot?color=4D6BFE)](https://www.npmjs.com/package/@zhaoyanbo/dsh-screenshot)
 [![dsh](https://img.shields.io/badge/dsh-0.2.2--rc.3%20%E2%86%92%200.3.x-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 [![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-4D6BFE)]()
 
-> **还没发布到 npm。** 请用 Git 地址（`github:zhaoyanbo1/dsh-screenshot`）安装，或在 **插件 → 发现** 里添加本仓库的插件索引。只填包名会 404。
+> **已发布到 npm：**[`@zhaoyanbo/dsh-screenshot`](https://www.npmjs.com/package/@zhaoyanbo/dsh-screenshot)。用 `dsh plugin --profile desktop add @zhaoyanbo/dsh-screenshot` 安装，或在 **插件 → 发现** 里添加本仓库的插件索引。
 
 在 **macOS 和 Windows** 上给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的对话框加一个截图按钮：框选屏幕任意区域，图片立刻作为附件进入草稿，补一句话就能发。
 
@@ -34,8 +35,8 @@ Windows 上按钮在权限选择器和模型选择器之间：
 
 | 方式 | 适合 | 你要做的事 |
 | --- | --- | --- |
-| **命令行**（最快） | 一条命令、脚本化部署 | `dsh plugin --profile desktop add github:zhaoyanbo1/dsh-screenshot` |
-| **插件页面** | 不想开终端 | **插件 → 添加插件 → 安装第三方插件** → 填 Git 地址 |
+| **命令行**（最快） | 一条命令、脚本化部署 | `dsh plugin --profile desktop add @zhaoyanbo/dsh-screenshot` |
+| **插件页面** | 不想开终端 | **插件 → 添加插件 → 安装第三方插件** → 填 npm 包名 |
 | **插件市场** | 想以后在界面里更新 | 在 **插件 → 发现 → 添加索引源** 里填下面的索引地址 |
 
 ### 环境要求
@@ -49,19 +50,19 @@ Windows 上按钮在权限选择器和模型选择器之间：
 
 ### 先选对 profile
 
-`dsh plugin --profile <名字>` 只是把包装进某个 DSH profile 目录。这个插件**还没发布到 npm**，下面每条命令都从 Git 仓库安装。按你实际在用的客户端选一行：
+`dsh plugin --profile <名字>` 只是把包装进某个 DSH profile 目录。这个插件已发布到 npm（`@zhaoyanbo/dsh-screenshot`），下面每条命令都按这个包名安装。按你实际在用的客户端选一行：
 
 | 你在用 | profile | 安装命令 |
 | --- | --- | --- |
-| **DSH 桌面版**（macOS / Windows 应用） | `desktop` | `dsh plugin --profile desktop add github:zhaoyanbo1/dsh-screenshot` |
-| **dsh web**（浏览器） | `web` | `dsh plugin --profile web add github:zhaoyanbo1/dsh-screenshot` |
+| **DSH 桌面版**（macOS / Windows 应用） | `desktop` | `dsh plugin --profile desktop add @zhaoyanbo/dsh-screenshot` |
+| **dsh web**（浏览器） | `web` | `dsh plugin --profile web add @zhaoyanbo/dsh-screenshot` |
 | **TUI**（终端里的 `dsh`） | — | 不支持：没有输入框工具行，按钮无处可放。 |
 
 ### 从「插件」页面安装
 
 1. 打开侧边栏的 **插件**。
 2. 选择 **添加插件** → **安装第三方插件**。
-3. 输入 `github:zhaoyanbo1/dsh-screenshot`，点 **安装**。
+3. 输入 `@zhaoyanbo/dsh-screenshot`，点 **安装**。
 4. 如果页面提示需要重启，重启 DeepSeek Harness。
 5. macOS 第一次截图时按提示给 DeepSeek Harness 授予 **屏幕录制** 权限；Windows 没有这个权限提示。
 
@@ -69,7 +70,7 @@ Windows 上按钮在权限选择器和模型选择器之间：
 
 ### 从插件市场安装
 
-本仓库自带一个 format-1 索引：`https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/market/index.json`。在 **插件 → 发现 → 添加索引源** 里填入它，之后在 Discover 里一键安装和更新。每个版本都从本仓库的固定提交安装，不需要 npm 账号。
+本仓库自带一个 format-1 索引：`https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/market/index.json`。在 **插件 → 发现 → 添加索引源** 里填入它，之后在 Discover 里一键安装和更新。每个版本都从 npm 安装，包名 `@zhaoyanbo/dsh-screenshot`。
 
 ### 从本地克隆安装
 
@@ -227,7 +228,7 @@ node scripts/check.mjs          # 清单、locale、文档、插件索引
 node scripts/native-build.mjs   # 编译当前平台的原生框选器
 node scripts/native-smoke.mjs   # 命令行契约 + PNG 校验（Windows 上还验证 hide 模式的像素结果）
 node scripts/host-smoke.mjs     # 不启动 DSH，直接把宿主路由挂到本机端口跑一遍
-node scripts/market-index.mjs   # 发版时重新生成 market/index.json
+node scripts/market-index.mjs --npm   # npm publish 后重新生成 market/index.json
 ```
 
 `npm run native:build`、`npm run native:smoke` 与上面几条等价。
@@ -261,7 +262,7 @@ xcrun swiftc -O -parse-as-library -o /tmp/dsh-snip native/dsh-snip.swift \
 https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/market/index.json
 ```
 
-在 **插件 → 发现 → 添加索引源** 里填入该地址，就能从 Discover 安装和更新。每个版本都从本仓库的固定提交安装（`git+https://github.com/zhaoyanbo1/dsh-screenshot.git#<sha>`），所以「发布」就是把代码推到 GitHub——不需要 npm 账号，也不需要 GitHub Pages。推完要作为版本 pin 的代码后运行 `node scripts/market-index.mjs`，并提交 `market/index.json`。
+在 **插件 → 发现 → 添加索引源** 里填入该地址，就能从 Discover 安装和更新。每个版本都从 npm 安装（`@zhaoyanbo/dsh-screenshot@<版本号>`）。`npm publish` 之后运行 `node scripts/market-index.mjs --npm`，并提交 `market/index.json`。
 
 插件也已按社区 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 目录的要求整理好，等待收录。
 

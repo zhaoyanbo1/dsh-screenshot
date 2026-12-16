@@ -27,7 +27,7 @@ const exists = async (relative) => {
 }
 
 const manifest = await readJson('package.json')
-check(/^dsh-[a-z0-9-]+$/.test(manifest.name), `package name "${manifest.name}" looks like a dsh plugin`)
+check(/^(?:@[a-z0-9][a-z0-9._-]*\/)?dsh-[a-z0-9-]+$/.test(manifest.name), `package name "${manifest.name}" looks like a dsh plugin`)
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.version), `version ${manifest.version} is SemVer`)
 check(manifest.private !== true, 'package.json does not set private')
 check(manifest.license === 'MIT', 'license is MIT')
@@ -56,7 +56,8 @@ for (const target of ['.', './client', './cordis.patch.yml', './icon', './packag
 }
 
 const patch = await readFile(path.join(root, 'cordis.patch.yml'), 'utf8')
-check(patch.includes(`name: ${manifest.name}`), 'cordis.patch.yml inserts the package name')
+const patchName = new RegExp(`^\\s*name:\\s*['"]?${manifest.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]?\\s*$`, 'm')
+check(patchName.test(patch), 'cordis.patch.yml inserts the package name')
 check(patch.includes('insert:'), 'cordis.patch.yml is an insert patch')
 
 const locales = ['locale/en.json', 'locale/zh.json']

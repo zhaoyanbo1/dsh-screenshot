@@ -187,7 +187,7 @@ footer a:hover{color:var(--fg)}
   <div class='wrap bar'>
     <a class='brand' href='#top'>
       <svg viewBox='0 0 24 24' fill='none' stroke='#4D6BFE' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 9V6.5A2.5 2.5 0 0 1 6.5 4H9'/><path d='M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9'/><path d='M20 15v2.5A2.5 2.5 0 0 1 17.5 20H15'/><path d='M9 20H6.5A2.5 2.5 0 0 1 4 17.5V15'/><circle cx='12' cy='12' r='3.2'/></svg>
-      <span>dsh-screenshot</span><small>0.2.3</small>
+      <span>@zhaoyanbo/dsh-screenshot</span><small>0.2.4</small>
     </a>
     <nav class='top'>
       <a href='#install' data-i18n='nav.install'>Download</a>
@@ -230,8 +230,8 @@ footer a:hover{color:var(--fg)}
     </figure>
   </div>
   <div class='wrap hero-cmd'>
-    <pre class='code'><code><span class='prompt'>$ </span>dsh plugin --profile desktop add github:zhaoyanbo1/dsh-screenshot</code><button class='copy' type='button' data-copy data-i18n='copy'>Copy</button></pre>
-    <p class='code-note' data-i18n='hero.note'>Not published to npm — install from the Git URL or the plugin market index.</p>
+    <pre class='code'><code><span class='prompt'>$ </span>dsh plugin --profile desktop add @zhaoyanbo/dsh-screenshot</code><button class='copy' type='button' data-copy data-i18n='copy'>Copy</button></pre>
+    <p class='code-note' data-i18n='hero.note'>On npm as @zhaoyanbo/dsh-screenshot — or install from the Git URL, a local clone, or the plugin market index.</p>
   </div>
 </section>
 
@@ -296,15 +296,15 @@ footer a:hover{color:var(--fg)}
     </div>
 
     <div class='panel' data-panel='desktop'>
-      <pre class='code'><code><span class='prompt'>$ </span>dsh plugin --profile desktop add github:zhaoyanbo1/dsh-screenshot</code><button class='copy' type='button' data-copy data-i18n='copy'>Copy</button></pre>
+      <pre class='code'><code><span class='prompt'>$ </span>dsh plugin --profile desktop add @zhaoyanbo/dsh-screenshot</code><button class='copy' type='button' data-copy data-i18n='copy'>Copy</button></pre>
       <p class='code-note' data-i18n='install.desktop.note'>Adds the bundle to the desktop profile and turns it on. Restart the app once so the patch is applied.</p>
     </div>
     <div class='panel' data-panel='web' hidden>
-      <pre class='code'><code><span class='prompt'>$ </span>dsh plugin --profile web add github:zhaoyanbo1/dsh-screenshot</code><button class='copy' type='button' data-copy data-i18n='copy'>Copy</button></pre>
+      <pre class='code'><code><span class='prompt'>$ </span>dsh plugin --profile web add @zhaoyanbo/dsh-screenshot</code><button class='copy' type='button' data-copy data-i18n='copy'>Copy</button></pre>
       <p class='code-note' data-i18n='install.web.note'>Use the profile that serves the browser UI, restart that server, then reload the tab.</p>
     </div>
     <div class='panel' data-panel='market' hidden>
-      <p data-i18n='install.market.body'>Add this index URL in Settings, then install dsh-screenshot from the market list:</p>
+      <p data-i18n='install.market.body'>Add this index URL in Settings, then install @zhaoyanbo/dsh-screenshot from the market list:</p>
       <pre class='code'><code>https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/market/index.json</code><button class='copy' type='button' data-copy data-i18n='copy'>Copy</button></pre>
     </div>
     <div class='panel' data-panel='clone' hidden>
@@ -318,7 +318,7 @@ footer a:hover{color:var(--fg)}
         <h3 data-i18n='install.ui.title'>Or install from the Plugins page</h3>
         <ol class='steps'>
           <li class='step'><span class='num'>1</span><div><b data-i18n='install.ui.s1.title'>Open Settings → Plugins</b><p data-i18n='install.ui.s1.body'>The Plugins page lists every bundle installed for the current profile.</p></div></li>
-          <li class='step'><span class='num'>2</span><div><b data-i18n='install.ui.s2.title'>Find dsh-screenshot</b><p data-i18n='install.ui.s2.body'>Search the list, or add the market index above and look in its catalogue.</p></div></li>
+          <li class='step'><span class='num'>2</span><div><b data-i18n='install.ui.s2.title'>Find @zhaoyanbo/dsh-screenshot</b><p data-i18n='install.ui.s2.body'>Search the list, or add the market index above and look in its catalogue.</p></div></li>
           <li class='step'><span class='num'>3</span><div><b data-i18n='install.ui.s3.title'>Enable it</b><p data-i18n='install.ui.s3.body'>Installed is not the same as enabled: flip the toggle so the bundle loads.</p></div></li>
           <li class='step'><span class='num'>4</span><div><b data-i18n='install.ui.s4.title'>Reload the window</b><p data-i18n='install.ui.s4.body'>The button appears in the composer tool row of every conversation.</p></div></li>
         </ol>
@@ -417,10 +417,10 @@ footer a:hover{color:var(--fg)}
     <details class='faq'><summary data-i18n='faq.q2'>The first capture takes a while.</summary><p data-i18n='faq.a2'>The native snipper is compiled on first use — a few seconds on macOS, usually fast on Windows. Every capture after that is instant. Call POST /dsh-screenshot/warmup if you want to pay the build up front.</p></details>
     <details class='faq'><summary data-i18n='faq.q3'>The screenshot comes back blank or black.</summary><p data-i18n='faq.a3'>macOS is withholding Screen Recording permission. Grant it to DeepSeek Harness in System Settings → Privacy and Security → Screen Recording, then restart the app. On Windows, a secure desktop such as a UAC prompt cannot be captured by any tool.</p></details>
     <details class='faq'><summary data-i18n='faq.q4'>The native helper fails to build on macOS.</summary><p data-i18n='faq.a4'>The Swift helper needs Xcode Command Line Tools: run xcode-select --install, accept the licence, then take a screenshot again. The build output is written to diag.log in the cache folder — open it before filing an issue.</p></details>
-    <details class='faq'><summary data-i18n='faq.q5'>A version error mentions incompatible-version.</summary><p data-i18n='faq.a5'>Your running DSH is outside the range the bundle declares. Update the plugin first (dsh plugin --profile desktop update dsh-screenshot). If the runtime is genuinely newer, the profile can accept the risk with dsh plugin allow-version — read the warning before you do; it is a version gate, not a compatibility test.</p></details>
+    <details class='faq'><summary data-i18n='faq.q5'>A version error mentions incompatible-version.</summary><p data-i18n='faq.a5'>Your running DSH is outside the range the bundle declares. Update the plugin first (dsh plugin --profile desktop update @zhaoyanbo/dsh-screenshot). If the runtime is genuinely newer, the profile can accept the risk with dsh plugin allow-version — read the warning before you do; it is a version gate, not a compatibility test.</p></details>
     <details class='faq'><summary data-i18n='faq.q6'>Does it work on Linux?</summary><p data-i18n='faq.a6'>No. The bundle declares darwin and win32 only, so other hosts refuse to install it with unsupported-platform. There is no Linux snipper in the repository.</p></details>
     <details class='faq'><summary data-i18n='faq.q7'>Where do the PNGs end up?</summary><p data-i18n='faq.a7'>In the cache folder listed under Configuration, 20 captures at a time. They are served to the app from the plugin's own local route and attached to the draft — the plugin itself has no network code.</p></details>
-    <details class='faq'><summary data-i18n='faq.q8'>How do I uninstall it?</summary><p data-i18n='faq.a8'>Remove it from Settings → Plugins, or run dsh plugin --profile desktop remove dsh-screenshot. The cache folder stays behind; delete it by hand if you want the space back.</p></details>
+    <details class='faq'><summary data-i18n='faq.q8'>How do I uninstall it?</summary><p data-i18n='faq.a8'>Remove it from Settings → Plugins, or run dsh plugin --profile desktop remove @zhaoyanbo/dsh-screenshot. The cache folder stays behind; delete it by hand if you want the space back.</p></details>
     <details class='faq'><summary data-i18n='faq.q9'>Why not just press Cmd+Shift+4 and paste?</summary><p data-i18n='faq.a9'>That works too. This plugin is for the case where the screenshot is part of the question: one click, the image is already an attachment, and the window that would cover the region is out of the way in hide mode.</p></details>
   </div>
 </section>
@@ -445,6 +445,7 @@ footer a:hover{color:var(--fg)}
     <span data-i18n='footer.copy'>MIT licensed. Built for DeepSeek Harness.</span>
     <a href='https://github.com/zhaoyanbo1/dsh-screenshot/blob/main/README.md'>README (EN)</a>
     <a href='https://github.com/zhaoyanbo1/dsh-screenshot/blob/main/README.zh.md'>README (中文)</a>
+    <a href='https://www.npmjs.com/package/@zhaoyanbo/dsh-screenshot'>npm</a>
     <a href='https://github.com/zhaoyanbo1/dsh-screenshot/blob/main/docs/DETAIL.md' data-i18n='footer.detail'>Technical detail</a>
     <a href='https://github.com/zhaoyanbo1/dsh-screenshot/blob/main/LICENSE'>License</a>
     <a class='to-top' href='#top' data-i18n='footer.top'>Back to top ↑</a>
@@ -467,7 +468,7 @@ footer a:hover{color:var(--fg)}
  "hero.cta.tutorial": "看看怎么用",
  "hero.pill.dsh": "DSH 0.2.2-rc.3+",
  "hero.pill.license": "MIT 协议",
- "hero.note": "没有发布到 npm，请用 Git 地址或插件市场索引安装。",
+ "hero.note": "已发布到 npm（@zhaoyanbo/dsh-screenshot）；也可以用 Git 地址、本地克隆或插件市场索引安装。",
  "hero.figcaption": "按钮和你其他的输入框工具挨在一起。",
  "feat.title": "它做什么",
  "feat.lead": "占地很小，只干一件事：把你眼前的画面，送进你正在写的那条消息里。",
@@ -499,12 +500,12 @@ footer a:hover{color:var(--fg)}
  "install.tab.clone": "本地克隆",
  "install.desktop.note": "把 bundle 加进 desktop profile 并启用。重启一次 App，补丁才会生效。",
  "install.web.note": "换成实际给你的浏览器界面提供服务的那个 profile，重启服务端，再刷新页面。",
- "install.market.body": "在设置里添加这个索引地址，然后从市场列表里安装 dsh-screenshot：",
+ "install.market.body": "在设置里添加这个索引地址，然后从市场列表里安装 @zhaoyanbo/dsh-screenshot：",
  "install.clone.note": "想改代码时用这个：本地路径是链接进去的，改完刷新就生效。",
  "install.ui.title": "或者从「插件」页面安装",
  "install.ui.s1.title": "打开 设置 → 插件",
  "install.ui.s1.body": "插件页会列出当前 profile 装好的每一个 bundle。",
- "install.ui.s2.title": "找到 dsh-screenshot",
+ "install.ui.s2.title": "找到 @zhaoyanbo/dsh-screenshot",
  "install.ui.s2.body": "在列表里搜，或者先加上面的市场索引，再去它的目录里找。",
  "install.ui.s3.title": "启用它",
  "install.ui.s3.body": "「已安装」不等于「已启用」：把开关打开，bundle 才会加载。",
@@ -575,13 +576,13 @@ footer a:hover{color:var(--fg)}
  "faq.q4": "macOS 上原生程序编译失败。",
  "faq.a4": "Swift 程序需要 Xcode 命令行工具：跑一次 xcode-select --install，接受许可，再截一次。构建输出写在缓存目录的 diag.log 里，提 issue 前先看一眼。",
  "faq.q5": "报 incompatible-version。",
- "faq.a5": "你运行的 DSH 落在了 bundle 声明的版本范围之外。先更新插件：dsh plugin --profile desktop update dsh-screenshot。如果确实是更新的 runtime，profile 可以用 dsh plugin allow-version 接受风险——先读那句警告：那是版本门禁，不是兼容性测试。",
+ "faq.a5": "你运行的 DSH 落在了 bundle 声明的版本范围之外。先更新插件：dsh plugin --profile desktop update @zhaoyanbo/dsh-screenshot。如果确实是更新的 runtime，profile 可以用 dsh plugin allow-version 接受风险——先读那句警告：那是版本门禁，不是兼容性测试。",
  "faq.q6": "Linux 能用吗？",
  "faq.a6": "不能。bundle 只声明 darwin 和 win32，其他宿主会以 unsupported-platform 拒绝安装。仓库里也没有 Linux 版截图器。",
  "faq.q7": "PNG 存到哪儿去了？",
  "faq.a7": "存在「配置」表里的缓存目录，最多留 20 张。它们由插件自己的本地路由交给界面，再作为附件进入草稿——插件本身没有网络代码。",
  "faq.q8": "怎么卸载？",
- "faq.a8": "从 设置 → 插件 里移除，或者跑 dsh plugin --profile desktop remove dsh-screenshot。缓存目录会留下来，想要空间就手动删。",
+ "faq.a8": "从 设置 → 插件 里移除，或者跑 dsh plugin --profile desktop remove @zhaoyanbo/dsh-screenshot。缓存目录会留下来，想要空间就手动删。",
  "faq.q9": "那直接用 Cmd+Shift+4 再粘贴不行吗？",
  "faq.a9": "也行。这个插件针对的是「截图本身就是问题的一部分」那种场景：一次点击，图片已经是附件；用隐藏模式时，挡住区域的窗口也已经让开了。",
  "privacy.title": "隐私",

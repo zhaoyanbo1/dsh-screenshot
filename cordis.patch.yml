@@ -1,5 +1,5 @@
 # ============================================================================
-# dsh-screenshot —— DSH bundle patch（挂载声明）
+# @zhaoyanbo/dsh-screenshot —— DSH bundle patch（挂载声明）
 # ============================================================================
 # 一行 insert 同时挂载插件的两个半边：
 #   - Host：package.json "main" → index.js
@@ -16,4 +16,4 @@
 
 - insert:
     - id: dsh-screenshot
-      name: dsh-screenshot
+      name: '@zhaoyanbo/dsh-screenshot'
