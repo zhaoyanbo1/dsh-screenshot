@@ -3,11 +3,10 @@
 **English** | [简体中文](README.zh.md)
 
 [![license](https://img.shields.io/badge/license-MIT-4D6BFE)](LICENSE)
-[![npm](https://img.shields.io/npm/v/@zhaoyanbo/dsh-screenshot?color=4D6BFE)](https://www.npmjs.com/package/@zhaoyanbo/dsh-screenshot)
 [![dsh](https://img.shields.io/badge/dsh-0.2.2--rc.3%20%E2%86%92%200.3.x-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 [![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-4D6BFE)]()
 
-> **On npm:** [`@zhaoyanbo/dsh-screenshot`](https://www.npmjs.com/package/@zhaoyanbo/dsh-screenshot) — install with `dsh plugin --profile desktop add @zhaoyanbo/dsh-screenshot`, or add this repository's plugin index in **Plugins → Discover**.
+> **Not on npm.** Install from the Git spec (`github:zhaoyanbo1/dsh-screenshot`) or add this repository's plugin index in **Plugins → Discover**. Typing the bare package name will 404.
 
 A screenshot button for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) composer on **macOS and Windows**: drag-select any region of the screen and the image lands in the draft as an attachment, ready to send with your message.
 
@@ -35,8 +34,8 @@ Three ways in. All of them install the same bundle; pick whichever fits how you 
 
 | Route | Best for | What you type or click |
 | --- | --- | --- |
-| **CLI** (fastest) | one command, scripted setups | `dsh plugin --profile desktop add @zhaoyanbo/dsh-screenshot` |
-| **Plugins page** | no terminal | **Plugins → Add plugin → Install a third-party plugin** → the npm package name |
+| **CLI** (fastest) | one command, scripted setups | `dsh plugin --profile desktop add github:zhaoyanbo1/dsh-screenshot` |
+| **Plugins page** | no terminal | **Plugins → Add plugin → Install a third-party plugin** → the Git spec |
 | **Plugin market** | staying updated from the UI | add the index URL below in **Plugins → Discover → Add index source** |
 
 ### Requirements
@@ -50,19 +49,19 @@ The button lives in the composer tool row, so the TUI has nowhere to put it.
 
 ### Pick the profile you actually run
 
-`dsh plugin --profile <name>` installs into one DSH profile directory. The package is published on npm as **`@zhaoyanbo/dsh-screenshot`**, so every command below installs it by name. Pick the row matching your client:
+`dsh plugin --profile <name>` installs into one DSH profile directory. The package is **not published to npm**, so every command below installs from the Git spec. Pick the row matching your client:
 
 | You use | Profile | Install command |
 | --- | --- | --- |
-| **DSH Desktop** (the macOS or Windows app) | `desktop` | `dsh plugin --profile desktop add @zhaoyanbo/dsh-screenshot` |
-| **dsh web** (browser) | `web` | `dsh plugin --profile web add @zhaoyanbo/dsh-screenshot` |
+| **DSH Desktop** (the macOS or Windows app) | `desktop` | `dsh plugin --profile desktop add github:zhaoyanbo1/dsh-screenshot` |
+| **dsh web** (browser) | `web` | `dsh plugin --profile web add github:zhaoyanbo1/dsh-screenshot` |
 | **TUI** (`dsh` in a terminal) | — | Not supported: without a composer tool row there is no button. |
 
 ### From the Plugins page
 
 1. Open **Plugins** in the DSH sidebar.
 2. Choose **Add plugin** → **Install a third-party plugin**.
-3. Enter `@zhaoyanbo/dsh-screenshot` and confirm with **Install**.
+3. Enter `github:zhaoyanbo1/dsh-screenshot` and confirm with **Install**.
 4. Restart DeepSeek Harness if the page asks for it.
 5. On macOS, allow **Screen Recording** for DeepSeek Harness the first time you capture. Windows has no equivalent permission prompt.
 
@@ -70,7 +69,7 @@ The bundle is enabled on install. If the button does not appear, check that the 
 
 ### From the plugin market
 
-The repository ships a format-1 index at `https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/market/index.json`. Add it in **Plugins → Discover → Add index source**, then install and update from Discover. Versions install from npm as `@zhaoyanbo/dsh-screenshot@<version>`.
+The repository ships a format-1 index at `https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/market/index.json`. Add it in **Plugins → Discover → Add index source**, then install and update from Discover. Versions install from a pinned Git commit of this repository, so no npm account is involved.
 
 ### From a local clone
 
@@ -228,7 +227,7 @@ node scripts/check.mjs          # manifest, locales, docs, market index
 node scripts/native-build.mjs   # compile the native helper for this platform
 node scripts/native-smoke.mjs   # CLI contract + PNG checks (+ hide-mode pixel test on Windows)
 node scripts/host-smoke.mjs     # exercises every Host route without starting DSH
-node scripts/market-index.mjs --npm   # regenerate market/index.json after npm publish
+node scripts/market-index.mjs   # regenerate market/index.json for a release
 ```
 
 The npm scripts of the same names (`npm run native:build`, `npm run native:smoke`) do the same thing.
@@ -262,7 +261,7 @@ This repository publishes a format-1 DSH plugin index:
 https://raw.githubusercontent.com/zhaoyanbo1/dsh-screenshot/main/market/index.json
 ```
 
-Add it in **Plugins → Discover → Add index source**, then install and update from Discover. Each version installs from npm as `@zhaoyanbo/dsh-screenshot@<version>`. After `npm publish`, run `node scripts/market-index.mjs --npm` and commit `market/index.json`.
+Add it in **Plugins → Discover → Add index source**, then install and update from Discover. Each version installs from a pinned commit of this repository (`git+https://github.com/zhaoyanbo1/dsh-screenshot.git#<sha>`), so publishing means pushing to GitHub — no npm account and no GitHub Pages site is involved. After pushing the code a release should pin, run `node scripts/market-index.mjs` and commit `market/index.json`.
 
 The package is also prepared for the community [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) catalog.
 
