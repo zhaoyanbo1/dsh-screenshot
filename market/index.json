@@ -58,6 +58,18 @@
       },
       "versions": [
         {
+          "version": "0.2.3",
+          "publishTimestamp": 1797385710,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/zhaoyanbo1/dsh-screenshot",
+            "commit": "9f115ad995846ebf87090a991699f778d796b7b3"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.3 <0.3.0-0 || ^0.3.0-rc.1"
+          }
+        },
+        {
           "version": "0.2.2",
           "publishTimestamp": 1797172120,
           "source": {
