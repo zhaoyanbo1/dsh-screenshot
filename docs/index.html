@@ -187,7 +187,7 @@ footer a:hover{color:var(--fg)}
   <div class='wrap bar'>
     <a class='brand' href='#top'>
       <svg viewBox='0 0 24 24' fill='none' stroke='#4D6BFE' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 9V6.5A2.5 2.5 0 0 1 6.5 4H9'/><path d='M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9'/><path d='M20 15v2.5A2.5 2.5 0 0 1 17.5 20H15'/><path d='M9 20H6.5A2.5 2.5 0 0 1 4 17.5V15'/><circle cx='12' cy='12' r='3.2'/></svg>
-      <span>dsh-screenshot</span><small>0.2.3</small>
+      <span>dsh-screenshot</span><small>0.2.4</small>
     </a>
     <nav class='top'>
       <a href='#install' data-i18n='nav.install'>Download</a>
@@ -220,7 +220,7 @@ footer a:hover{color:var(--fg)}
       <ul class='pills'>
         <li>macOS 14+</li>
         <li>Windows 10 / 11</li>
-        <li data-i18n='hero.pill.dsh'>DSH 0.2.2-rc.3+</li>
+        <li data-i18n='hero.pill.dsh'>DSH 0.3.0-rc.1+</li>
         <li data-i18n='hero.pill.license'>MIT</li>
       </ul>
     </div>
@@ -282,7 +282,7 @@ footer a:hover{color:var(--fg)}
       <p data-i18n='install.lead'>One command per profile. The plugin has to be enabled in the profile that actually runs your interface.</p>
     </div>
     <ul class='reqs'>
-      <li><b data-i18n='install.req.dsh.title'>DSH 0.2.2-rc.3 or newer</b><span data-i18n='install.req.dsh.body'>The 0.3 line is supported too. Check with dsh --version before you install.</span></li>
+      <li><b data-i18n='install.req.dsh.title'>DSH 0.3.0-rc.1 or newer (0.3 line)</b><span data-i18n='install.req.dsh.body'>DSH 0.2.x is no longer supported: DSH 0.2.2 ignores the route auth policy this bundle declares. Check with dsh --version before you install.</span></li>
       <li><b data-i18n='install.req.gui.title'>A graphical client</b><span data-i18n='install.req.gui.body'>The desktop app or dsh web. The TUI has no composer tool row to put the button in.</span></li>
       <li><b data-i18n='install.req.mac.title'>macOS 14+ with Xcode Command Line Tools</b><span data-i18n='install.req.mac.body'>Run xcode-select --install once; the Swift helper is compiled on first use.</span></li>
       <li><b data-i18n='install.req.win.title'>Windows 10 / 11</b><span data-i18n='install.req.win.body'>The C# helper builds with the .NET Framework compiler that ships with the OS — nothing to download.</span></li>
@@ -398,7 +398,7 @@ footer a:hover{color:var(--fg)}
           <tr><td data-i18n='config.keep.k'>Kept captures</td><td data-i18n='config.keep.v'>The 20 most recent PNGs. Older files are pruned automatically.</td></tr>
           <tr><td data-i18n='config.timeout.k'>Abandoned capture</td><td data-i18n='config.timeout.v'>Dropped after 5 minutes, so a forgotten snipper cannot hold the screen forever.</td></tr>
           <tr><td data-i18n='config.min.k'>Minimum selection</td><td data-i18n='config.min.v'>8 × 8 px. Smaller drags are treated as a stray click and ignored.</td></tr>
-          <tr><td data-i18n='config.routes.k'>Local routes</td><td data-i18n='config.routes.v'><code>GET /dsh-screenshot/status</code>, <code>POST /capture</code>, <code>POST /warmup</code>, <code>GET /diag</code>, <code>POST /diag</code>, <code>GET /captures/&lt;id&gt;.png</code>. Same origin as the app, authenticated.</td></tr>
+          <tr><td data-i18n='config.routes.k'>Local routes</td><td data-i18n='config.routes.v'><code>GET /dsh-screenshot/status</code>, <code>POST /capture</code>, <code>POST /warmup</code>, <code>GET /diag</code>, <code>POST /diag</code>, <code>GET /captures/&lt;id&gt;.png</code>. Same origin as the app; the route declares <code>auth: 'required'</code>, so the host enforces origin and authentication.</td></tr>
           <tr><td data-i18n='config.handle.k'>Script handle</td><td data-i18n='config.handle.v'><code>window.__dshScreenshot</code> exposes version, run(mode) and mode() for devtools or a userscript.</td></tr>
         </tbody>
       </table>
@@ -413,7 +413,7 @@ footer a:hover{color:var(--fg)}
       <h2 data-i18n='faq.title'>Troubleshooting and FAQ</h2>
       <p data-i18n='faq.lead'>Most of what goes wrong is a version gate, a missing permission, or a profile that does not run the UI.</p>
     </div>
-    <details class='faq'><summary data-i18n='faq.q1'>The button is not in the composer.</summary><p data-i18n='faq.a1'>Check three things: the bundle is enabled in the profile that runs the interface (installed is not enabled), the app was reloaded after enabling, and your DSH is 0.2.2-rc.3 or newer. In the TUI there is no composer tool row, so the button cannot show up there.</p></details>
+    <details class='faq'><summary data-i18n='faq.q1'>The button is not in the composer.</summary><p data-i18n='faq.a1'>Check three things: the bundle is enabled in the profile that runs the interface (installed is not enabled), the app was reloaded after enabling, and your DSH is 0.3.0-rc.1 or newer on the 0.3 line (0.2.x is no longer supported). In the TUI there is no composer tool row, so the button cannot show up there.</p></details>
     <details class='faq'><summary data-i18n='faq.q2'>The first capture takes a while.</summary><p data-i18n='faq.a2'>The native snipper is compiled on first use — a few seconds on macOS, usually fast on Windows. Every capture after that is instant. Call POST /dsh-screenshot/warmup if you want to pay the build up front.</p></details>
     <details class='faq'><summary data-i18n='faq.q3'>The screenshot comes back blank or black.</summary><p data-i18n='faq.a3'>macOS is withholding Screen Recording permission. Grant it to DeepSeek Harness in System Settings → Privacy and Security → Screen Recording, then restart the app. On Windows, a secure desktop such as a UAC prompt cannot be captured by any tool.</p></details>
     <details class='faq'><summary data-i18n='faq.q4'>The native helper fails to build on macOS.</summary><p data-i18n='faq.a4'>The Swift helper needs Xcode Command Line Tools: run xcode-select --install, accept the licence, then take a screenshot again. The build output is written to diag.log in the cache folder — open it before filing an issue.</p></details>
@@ -465,7 +465,7 @@ footer a:hover{color:var(--fg)}
  "hero.lead": "在 DeepSeek Harness 的输入框工具行加一个截图按钮：框选屏幕上的任意区域，图片以真正的附件形式落进草稿——不用另开截图工具，也不用翻文件选择器。",
  "hero.cta.install": "开始安装",
  "hero.cta.tutorial": "看看怎么用",
- "hero.pill.dsh": "DSH 0.2.2-rc.3+",
+ "hero.pill.dsh": "DSH 0.3.0-rc.1+",
  "hero.pill.license": "MIT 协议",
  "hero.note": "没有发布到 npm，请用 Git 地址或插件市场索引安装。",
  "hero.figcaption": "按钮和你其他的输入框工具挨在一起。",
@@ -485,8 +485,8 @@ footer a:hover{color:var(--fg)}
  "feat.platform.body": "同一个插件，两个原生实现：macOS 用 Swift，Windows 用 C#。按钮一样，流程一样。",
  "install.title": "下载与安装",
  "install.lead": "每个 profile 一条命令。插件必须装在真正运行界面的那个 profile 里。",
- "install.req.dsh.title": "DSH 0.2.2-rc.3 或更新",
- "install.req.dsh.body": "0.3 线同样支持。安装前先用 dsh --version 看一眼版本。",
+ "install.req.dsh.title": "DSH 0.3.0-rc.1 或更新（0.3 线）",
+ "install.req.dsh.body": "不再支持 DSH 0.2.x：DSH 0.2.2 会忽略本插件声明的路由鉴权策略。安装前先用 dsh --version 看一眼版本。",
  "install.req.gui.title": "图形界面客户端",
  "install.req.gui.body": "桌面 App 或 dsh web。TUI 里没有输入框工具行，按钮没地方放。",
  "install.req.mac.title": "macOS 14+，并装好 Xcode 命令行工具",
@@ -560,14 +560,14 @@ footer a:hover{color:var(--fg)}
  "config.min.k": "最小选区",
  "config.min.v": "8 × 8 像素。比这小按误点算，忽略。",
  "config.routes.k": "本地路由",
- "config.routes.v": "<code>GET /dsh-screenshot/status</code>、<code>POST /capture</code>、<code>POST /warmup</code>、<code>GET /diag</code>、<code>POST /diag</code>、<code>GET /captures/&lt;id&gt;.png</code>。与界面同源，需要鉴权。",
+ "config.routes.v": "<code>GET /dsh-screenshot/status</code>、<code>POST /capture</code>、<code>POST /warmup</code>、<code>GET /diag</code>、<code>POST /diag</code>、<code>GET /captures/&lt;id&gt;.png</code>。与界面同源；路由声明 <code>auth: 'required'</code>，由宿主做来源与身份认证。",
  "config.handle.k": "脚本入口",
  "config.handle.v": "<code>window.__dshScreenshot</code> 提供 version、run(mode)、mode()，方便在 devtools 或用户脚本里调用。",
  "config.note": "想提前把原生程序编译好：<code>POST /dsh-screenshot/warmup</code> 能在不打开截图的情况下完成构建，第一次截图就不用等。",
  "faq.title": "疑难与常见问题",
  "faq.lead": "出错多半是三件事：版本门禁、缺权限，或者装错了 profile。",
  "faq.q1": "输入框里没有这个按钮。",
- "faq.a1": "按顺序查三件事：bundle 在运行界面的那个 profile 里已启用（装上了不等于启用了）、启用之后刷新过窗口、DSH 版本在 0.2.2-rc.3 以上。TUI 没有输入框工具行，那里不会出现按钮。",
+ "faq.a1": "按顺序查三件事：bundle 在运行界面的那个 profile 里已启用（装上了不等于启用了）、启用之后刷新过窗口、DSH 版本在 0.3.0-rc.1 或更新（0.3 线），0.2.x 不再支持。TUI 没有输入框工具行，那里不会出现按钮。",
  "faq.q2": "第一次截图有点慢。",
  "faq.a2": "原生截图器是首次使用时编译的：macOS 上要几秒，Windows 上一般很快。之后每次都是即时的。想提前付掉这笔编译时间，可以调 POST /dsh-screenshot/warmup。",
  "faq.q3": "截出来是空白或全黑。",

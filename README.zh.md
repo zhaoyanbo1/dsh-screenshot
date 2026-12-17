@@ -3,7 +3,7 @@
 [English](README.md) | **简体中文**
 
 [![license](https://img.shields.io/badge/license-MIT-4D6BFE)](LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.2--rc.3%20%E2%86%92%200.3.x-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1%20%E2%86%92%200.3.x-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 [![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-4D6BFE)]()
 
 > **还没发布到 npm。** 请用 Git 地址（`github:zhaoyanbo1/dsh-screenshot`）安装，或在 **插件 → 发现** 里添加本仓库的插件索引。只填包名会 404。
@@ -42,8 +42,10 @@ Windows 上按钮在权限选择器和模型选择器之间：
 
 | 平台 | DSH | 额外工具链 |
 | --- | --- | --- |
-| **macOS 14+** | 0.2.2-rc.3 或更新版本（含 0.3 线），带图形客户端 | Xcode 命令行工具（或完整 Xcode）——`xcode-select --install` |
-| **Windows 10/11** | 0.2.2-rc.3 或更新版本（含 0.3 线），带图形客户端 | 无——Windows 自带的 .NET Framework 编译器就能编 |
+| **macOS 14+** | 0.3.0-rc.1 或更新版本（0.3 线），带图形客户端 | Xcode 命令行工具（或完整 Xcode）——`xcode-select --install` |
+| **Windows 10/11** | 0.3.0-rc.1 或更新版本（0.3 线），带图形客户端 | 无——Windows 自带的 .NET Framework 编译器就能编 |
+
+0.2.4 起不再支持 DSH 0.2.x：DSH 0.2.2 会忽略 WebServer 的路由鉴权（`auth`）策略，而本插件现在显式声明了 `auth: 'required'`。还在 DSH 0.2.x 上请停留在插件 0.2.3，或者把 DSH 升到 0.3.0-rc.1 或更新版本。
 
 按钮长在输入框工具行里，TUI 没有地方放。
 
@@ -161,7 +163,7 @@ Windows 上按钮在权限选择器和模型选择器之间：
 
 ### 宿主路由
 
-宿主半边在 `/dsh-screenshot` 下提供这些同源路由，鉴权和应用其它界面一致：
+宿主半边在 `/dsh-screenshot` 下提供这些同源路由。路由注册时显式声明了 `auth: 'required'`，所以宿主会先检查请求来源与认证，再交给处理函数：
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |

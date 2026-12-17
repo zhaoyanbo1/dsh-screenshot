@@ -36,10 +36,18 @@ check(typeof manifest.repository?.url === 'string', 'repository.url is declared'
 check(typeof manifest.homepage === 'string', 'homepage is declared')
 check(manifest.engines?.node !== undefined, 'engines.node is declared')
 check(manifest.engines?.dsh !== undefined, 'engines.dsh is declared')
+check(manifest.engines?.dsh === '^0.3.0-rc.1', `engines.dsh (${manifest.engines?.dsh}) allows only DSH 0.3.0-rc.1 or newer on the 0.3 line`)
 check(manifest.dsh?.bundle?.patch === './cordis.patch.yml', 'dsh.bundle.patch points at cordis.patch.yml')
 check(Array.isArray(manifest.dsh?.bundle?.platforms) && manifest.dsh.bundle.platforms.includes('darwin'), 'dsh.bundle.platforms declares darwin')
 check(Array.isArray(manifest.dsh?.bundle?.platforms) && manifest.dsh.bundle.platforms.includes('win32'), 'dsh.bundle.platforms declares win32')
 check(manifest.dsh?.client?.platform === 'web', 'dsh.client.platform is web')
+
+// DSH 0.2 不执行 WebRoute.auth：路由必须显式声明鉴权，引擎范围也必须排除 0.2。
+const hostSource = await readFile(path.join(root, 'index.js'), 'utf8')
+const clientSource = await readFile(path.join(root, 'client.js'), 'utf8')
+check(/webServer\.register\(\{[\s\S]{0,400}?auth:\s*'required'/.test(hostSource), 'index.js registers the web server route with auth required')
+check(hostSource.includes(`buildTag: '${manifest.version}'`), `index.js buildTag matches ${manifest.version}`)
+check(clientSource.includes(`const CLIENT_VERSION = '${manifest.version}'`), `client.js CLIENT_VERSION matches ${manifest.version}`)
 
 // 两个平台的原生框选器都必须在包里，且命令行契约保持一致。
 for (const native of ['native/dsh-snip.swift', 'native/dsh-snip.cs']) {
@@ -90,6 +98,7 @@ check(await exists(pagePath), `${pagePath} exists`)
 if (await exists(pagePath)) {
   const page = await readFile(path.join(root, pagePath), 'utf8')
   check(/<html[^>]*\slang=/.test(page), 'landing page declares a default language')
+  check(page.includes(`<small>${manifest.version}</small>`), `landing page shows version ${manifest.version}`)
   const dictBlock = /<script[^>]*id=["']dsh-shot-i18n["'][^>]*>([\s\S]*?)<\/script>/.exec(page)
   check(dictBlock !== null, 'landing page embeds its translation dictionary')
 

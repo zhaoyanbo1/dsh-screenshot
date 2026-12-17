@@ -32,6 +32,7 @@
    - `GET /captures/<id>.png` 取回图片，`GET /status` 看状态；
    - `POST /diag` 记录前端诊断，`GET /diag?lines=N` 读日志；
    - `POST /warmup` 预热编译。
+   - 路由注册时声明 `auth: 'required'`：DSH 0.3 的 WebServer 准入会在进入处理函数前拒绝不可信或匿名的请求。因此包要求 DSH `^0.3.0-rc.1`；DSH 0.2.2 会忽略这一策略。
 2. **平台分派**：宿主只按 `process.platform` 选源码、编译器和缓存目录，命令契约完全一致：
 
    | | macOS | Windows |

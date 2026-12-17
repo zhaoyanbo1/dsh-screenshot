@@ -49,6 +49,7 @@ const ctx = {
 mod.apply(ctx)
 check(routes.length === 1, `apply() 注册了 1 条路由（实际 ${routes.length}）`)
 check(routes[0]?.path === mod.ROUTE_PREFIX, `路由前缀是 ${mod.ROUTE_PREFIX}`)
+check(routes[0]?.auth === 'required', `路由声明 auth: 'required'（实际 ${String(routes[0]?.auth)}）`)
 if (routes.length !== 1) {
   console.error(logs.join('\n'))
   process.exit(1)

@@ -32,6 +32,7 @@ Four parts, all inside this package — no external app:
    - `GET /captures/<id>.png` returns the image, `GET /status` reports helper state;
    - `POST /diag` records client diagnostics, `GET /diag?lines=N` reads them;
    - `POST /warmup` compiles the helper ahead of time.
+   - the route is registered with `auth: 'required'`: DSH 0.3's web-server admission rejects untrusted or anonymous requests before the handler runs. The bundle therefore requires DSH `^0.3.0-rc.1`; DSH 0.2.2 ignores this policy.
 2. **Platform dispatch** — the Host only branches on `process.platform` to pick source, compiler and cache directory; the command line is identical:
 
    | | macOS | Windows |

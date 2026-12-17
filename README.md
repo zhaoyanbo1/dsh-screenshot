@@ -3,7 +3,7 @@
 **English** | [简体中文](README.zh.md)
 
 [![license](https://img.shields.io/badge/license-MIT-4D6BFE)](LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.2--rc.3%20%E2%86%92%200.3.x-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1%20%E2%86%92%200.3.x-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 [![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-4D6BFE)]()
 
 > **Not on npm.** Install from the Git spec (`github:zhaoyanbo1/dsh-screenshot`) or add this repository's plugin index in **Plugins → Discover**. Typing the bare package name will 404.
@@ -42,8 +42,10 @@ Three ways in. All of them install the same bundle; pick whichever fits how you 
 
 | Platform | DSH | Extra toolchain |
 | --- | --- | --- |
-| **macOS 14+** | 0.2.2-rc.3 or newer (0.3 line included), graphical client | Xcode Command Line Tools (or Xcode) — `xcode-select --install` |
-| **Windows 10/11** | 0.2.2-rc.3 or newer (0.3 line included), graphical client | none — the helper is built by the `.NET Framework` compiler that ships with Windows |
+| **macOS 14+** | 0.3.0-rc.1 or newer (0.3 line), graphical client | Xcode Command Line Tools (or Xcode) — `xcode-select --install` |
+| **Windows 10/11** | 0.3.0-rc.1 or newer (0.3 line), graphical client | none — the helper is built by the `.NET Framework` compiler that ships with Windows |
+
+DSH 0.2.x is no longer supported since 0.2.4: DSH 0.2.2 ignores the WebServer route authentication (`auth`) policy that this bundle now declares. On DSH 0.2.x, stay on plugin 0.2.3; otherwise upgrade DSH to 0.3.0-rc.1 or newer.
 
 The button lives in the composer tool row, so the TUI has nowhere to put it.
 
@@ -161,7 +163,7 @@ Fixed limits, not configurable: the cache keeps the **20** most recent captures,
 
 ### Host routes
 
-The host half serves these same-origin routes under `/dsh-screenshot`, authenticated like the rest of the app UI:
+The host half serves these same-origin routes under `/dsh-screenshot`. The route is registered with `auth: 'required'`, so the host checks the request's origin and authentication before it reaches the handler:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
