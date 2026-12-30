@@ -3,7 +3,7 @@
 **English** | [简体中文](README.zh.md)
 
 [![license](https://img.shields.io/badge/license-MIT-4D6BFE)](LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1%20%E2%86%92%200.3.x-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1%20%7C%200.4.0--rc.2%2B-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 [![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-4D6BFE)]()
 
 > **Not on npm.** Install from the Git spec (`github:zhaoyanbo1/dsh-screenshot`) or add this repository's plugin index in **Plugins → Discover**. Typing the bare package name will 404.
@@ -42,10 +42,10 @@ Three ways in. All of them install the same bundle; pick whichever fits how you 
 
 | Platform | DSH | Extra toolchain |
 | --- | --- | --- |
-| **macOS 14+** | 0.3.0-rc.1 or newer (0.3 line), graphical client | Xcode Command Line Tools (or Xcode) — `xcode-select --install` |
-| **Windows 10/11** | 0.3.0-rc.1 or newer (0.3 line), graphical client | none — the helper is built by the `.NET Framework` compiler that ships with Windows |
+| **macOS 14+** | 0.3.0-rc.1+ (0.3 line) or 0.4.0-rc.2+ (0.4 line), graphical client | Xcode Command Line Tools (or Xcode) — `xcode-select --install` |
+| **Windows 10/11** | 0.3.0-rc.1+ (0.3 line) or 0.4.0-rc.2+ (0.4 line), graphical client | none — the helper is built by the `.NET Framework` compiler that ships with Windows |
 
-DSH 0.2.x is no longer supported since 0.2.4: DSH 0.2.2 ignores the WebServer route authentication (`auth`) policy that this bundle now declares. On DSH 0.2.x, stay on plugin 0.2.3; otherwise upgrade DSH to 0.3.0-rc.1 or newer.
+DSH 0.2.x is no longer supported since 0.2.4: DSH 0.2.2 ignores the WebServer route authentication (`auth`) policy that this bundle now declares. On DSH 0.2.x, stay on plugin 0.2.3; otherwise upgrade DSH to 0.3.0-rc.1+ on the 0.3 line or 0.4.0-rc.2+ on the 0.4 line. Version 0.2.5 adds support for DSH 0.4.0-rc.2 while keeping 0.3 support.
 
 The button lives in the composer tool row, so the TUI has nowhere to put it.
 

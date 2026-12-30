@@ -36,7 +36,7 @@ check(typeof manifest.repository?.url === 'string', 'repository.url is declared'
 check(typeof manifest.homepage === 'string', 'homepage is declared')
 check(manifest.engines?.node !== undefined, 'engines.node is declared')
 check(manifest.engines?.dsh !== undefined, 'engines.dsh is declared')
-check(manifest.engines?.dsh === '^0.3.0-rc.1', `engines.dsh (${manifest.engines?.dsh}) allows only DSH 0.3.0-rc.1 or newer on the 0.3 line`)
+check(manifest.engines?.dsh === '^0.3.0-rc.1 || ^0.4.0-rc.2', `engines.dsh (${manifest.engines?.dsh}) allows DSH 0.3.0-rc.1+ on the 0.3 line and 0.4.0-rc.2+ on the 0.4 line`)
 check(manifest.dsh?.bundle?.patch === './cordis.patch.yml', 'dsh.bundle.patch points at cordis.patch.yml')
 check(Array.isArray(manifest.dsh?.bundle?.platforms) && manifest.dsh.bundle.platforms.includes('darwin'), 'dsh.bundle.platforms declares darwin')
 check(Array.isArray(manifest.dsh?.bundle?.platforms) && manifest.dsh.bundle.platforms.includes('win32'), 'dsh.bundle.platforms declares win32')

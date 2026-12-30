@@ -561,7 +561,7 @@ function createHandler({ logger }) {
           arch: process.arch,
           supported: SUPPORTED,
           electron: typeof process.versions.electron === 'string',
-          buildTag: '0.2.4',
+          buildTag: '0.2.5',
           pid: process.pid,
           helper,
           cacheRoot: CACHE_ROOT,
@@ -690,9 +690,10 @@ export function apply(ctx) {
       // ensureHelper 自己不会抛；这里只是兜底。
     });
 
-  // 显式声明路由需要鉴权（也是 DSH 0.3 的默认值）：WebServer 会先做来源与
-  // 身份认证，再把请求交给处理函数。0.2.x 的 WebServer 没有这套策略，
-  // 所以 engines.dsh 只允许 0.3 线（见 package.json）。
+  // 显式声明路由需要鉴权（DSH 0.3 起支持，0.4 仍把省略时的默认值视为
+  // required）：WebServer 会先做来源与身份认证，再把请求交给处理函数。
+  // 0.2.x 的 WebServer 没有这套策略，所以 engines.dsh 只允许 0.3 与 0.4 线
+  // （见 package.json）。
   ctx.inject(['webServer'], (scope) => {
     scope.effect(
       () =>
